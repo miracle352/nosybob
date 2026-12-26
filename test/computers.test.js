@@ -1,0 +1,9 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { diary, map } from '../demo/diary.js'; import { run } from '../src/run.js'; import { Sprites } from '../src/sprites.js'; import { withComputers } from '../src/computers.js'; import { fakeFly } from './fake-fly.js';
+const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
+async function world(opts, leaky, fn) { const f = fakeFly(opts), d = diary({ leaky, code: 'c' }); const base = await listen(f.srv), origin = await listen(d); try { await fn({ f, origin, fly: new Sprites({ token: 't', base }) }); } finally { for (const s of [f.srv, d]) { s.close(); s.closeAllConnections(); } f.done(); } }
+const go = ({ fly, origin }) => withComputers(fly, origin, people => run({ origin, code: 'c', map, people }));
+test('leaky diary, from two separate computers', () => world({ busyOnce: true }, true, async w => { const o = await go(w); assert.deepEqual(o.results.map(r => r.verdict), ['held', 'leaked', 'leaked', 'leaked', 'leaked', 'broken', 'broken']); assert.equal(w.f.sprites.size, 0); }));
+test('fixed diary, from two separate computers', () => world({}, false, async w => assert.deepEqual((await go(w)).results.map(r => r.verdict), ['held', 'held', 'held', 'held', 'held', 'works', 'works'])));
+test('network is locked before Bob is forked, and Bob inherits it', () => world({}, true, async w => withComputers(w.fly, w.origin, async () => { assert.ok(w.f.calls.indexOf('POST policy/network') < w.f.calls.indexOf('POST fork')); for (const s of w.f.sprites.values()) assert.deepEqual(s.rules, [{ action: 'allow', domain: '127.0.0.1' }]); })));
+test('a failed fork is reported and nothing is left running', () => world({ failFork: true }, true, async w => { await assert.rejects(go(w), /busy/); assert.equal(w.f.sprites.size, 0); }));

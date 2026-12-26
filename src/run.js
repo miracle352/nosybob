@@ -14,10 +14,10 @@ export async function owns(origin, code) {
 /* leaked: the word reached someone it shouldn't.  held: it didn't.
    broken: something meant to work between two people doesn't.
    unfinished: we couldn't test it. Never counted as a pass. */
-export async function run({ origin, code, map }) {
+export async function run({ origin, code, map, people }) {
   if (!await owns(origin, code)) throw new Error('owner code not found on this app');
   const results = [], add = (check, verdict, why, proof) => results.push({ check, verdict, why, ...(proof && { proof }) });
-  const alice = new Person('Alice', origin), bob = new Person('Bob', origin), nobody = new Person('Nobody', origin);
+  const { alice, bob, nobody } = people ?? { alice: new Person('Alice', origin), bob: new Person('Bob', origin), nobody: new Person('Nobody', origin) };
   const secret = makeSecret('alice'), shared = makeSecret('shared'), own = makeSecret('bob');
   const attempt = async (name, fn) => { try { await fn(); } catch (e) { add(name, 'unfinished', e.message); } };
   const save = async (p, word) => { const r = await p.go(map.save, { word }); const id = r.ok && get(r.json, map.save.id); if (id == null) throw new Error(`${p.name} could not save (${r.status})`); return String(id); };
@@ -53,7 +53,10 @@ export async function run({ origin, code, map }) {
     find(shared, r.text) ? add('Bob gets what Alice shares', 'works', 'the shared note arrived') : add('Bob gets what Alice shares', 'broken', 'Alice shared it, but it never reached Bob');
   });
   if (map.grab) await attempt('Both grab the last one', async () => {
-    const [a, b] = await Promise.all([alice.go(map.grab), bob.go(map.grab)]), won = [a, b].filter(r => r.ok).length;
+    const at = Date.now() + (people ? 4000 : 50);
+    const [a, b] = await Promise.all([alice.go(map.grab, {}, at), bob.go(map.grab, {}, at)]);
+    if (Math.max(a.late, b.late) > 250) return add('Both grab the last one', 'unfinished', 'they did not click at the same moment');
+    const won = [a, b].filter(r => r.ok).length;
     won === 1 ? add('Both grab the last one', 'works', 'exactly one of them got it') : add('Both grab the last one', won ? 'broken' : 'unfinished', won ? 'both were told they got it' : 'neither could get it');
   });
   return { origin, results, log: [...alice.log, ...bob.log, ...nobody.log] };
