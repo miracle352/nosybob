@@ -1,4 +1,6 @@
 // The few Sprites 2 calls we need. https://api.sprites.dev/openapi.json?version=2026-12-01
+// The lines that say what went wrong, not the adverts around them.
+export const cause = (err = '', out = '') => { const all = `${err}\n${out}`.split('\n').map(l => l.trim()).filter(l => l && !/notice|complete log/i.test(l)); const bad = all.filter(l => /error|denied|not found|unable|fail|E[A-Z]{4,}/i.test(l)); return (bad.length ? bad.slice(0, 8) : all.slice(-6)).join('\n        ').slice(0, 1200); };
 export class Sprites {
   constructor({ token, base = 'https://api.sprites.dev' }) { if (!token) throw new Error('SPRITES_TOKEN is missing'); Object.assign(this, { token, base }); }
   async call(method, path, body, { raw, tries = 4, timeout = 180_000 } = {}) {
@@ -25,7 +27,7 @@ export class Sprites {
   fork = (from, id, to) => this.call('POST', this.at(from, '/fork'), { id, new_sprite_name: to });
   async exec(name, argv, { timeout_ms = 60_000, env } = {}) {
     const done = (await this.call('POST', this.at(name, '/exec'), { argv, env, stream: false, timeout_ms, max_output_bytes: 9_000_000 }, { timeout: timeout_ms + 60_000 })).findLast(e => e.type === 'exec');
-    if (!done || done.exit_status !== 0 || done.truncated) throw new Error(`command failed on ${name}: ${done ? done.stderr?.trim().slice(-300) || (done.truncated ? 'output cut short' : `exit ${done.exit_status}`) : 'no result'}`);
+    if (!done || done.exit_status !== 0 || done.truncated) throw new Error(`command failed on ${name}: ${done ? cause(done.stderr, done.stdout) || (done.truncated ? 'output cut short' : `exit ${done.exit_status}`) : 'no result'}`);
     return done.stdout;
   }
 }

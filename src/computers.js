@@ -30,8 +30,9 @@ export const withBrowsers = (fly, origin, fn, say = () => {}) => twoSprites(fly,
   say('Alice has a computer');
   await fly.exec(s, ['mkdir', '-p', DIR]);   // made by the sprite user, so npm can write there
   for (const f of ['eyes.js', 'window.js', 'ask.js']) await fly.write(s, `${DIR}/${f}`, file(f));
-  await fly.write(s, `${DIR}/package.json`, '{"type":"module"}');
-  await fly.exec(s, ['npm', 'install', '--prefix', DIR, '--no-audit', '--no-fund', LIB], { timeout_ms: 180_000 });
+  // Uploaded files belong to root and npm must be able to rewrite this one, so the sprite user makes it.
+  await fly.exec(s, ['sh', '-c', `echo '{"type":"module"}' > ${DIR}/package.json`]);
+  await fly.exec(s, ['npm', 'install', '--prefix', DIR, '--no-audit', '--no-fund', '--no-update-notifier', LIB], { timeout_ms: 180_000 });
   say('Installing a browser');
   await fly.exec(s, ['node', `${DIR}/node_modules/playwright-core/cli.js`, 'install', '--with-deps', '--only-shell', 'chromium'], { timeout_ms: 280_000, env });
   const node = (await fly.exec(s, ['node', '-p', 'process.execPath'])).trim();   // services don't get the usual PATH
