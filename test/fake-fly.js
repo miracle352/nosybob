@@ -15,7 +15,7 @@ export function fakeFly({ failFork, busyOnce } = {}) {
     if (parts[1] === 'policy') { s.rules = JSON.parse(b).rules; rmSync(join(s.d, 'tmp'), { recursive: true, force: true }); /* a cold restart empties /tmp */ return out(200, {}); }
     if (parts[1] === 'checkpoint') { cpSync(s.d, s.d + '.cp', { recursive: true }); s.cp = 1; return out(200, { type: 'checkpoint' }); }
     if (parts[1] === 'fork') { if (failFork) return out(200, { type: 'error', error: { code: 'fork_source_busy', message: 'busy' } }); const n = JSON.parse(b).new_sprite_name, d = join(root, n); cpSync(s.d + '.cp', d, { recursive: true }); sprites.set(n, { d, rules: s.rules }); return out(200, { type: 'fork' }); }
-    if (parts[1] === 'exec') { const a = JSON.parse(b).argv.map(x => x.replaceAll('/home/sprite/.nosybob', join(s.d, 'home/sprite/.nosybob'))); return execFile(a[0], a.slice(1), (e, stdout, stderr) => out(200, { type: 'exec', exit_status: e ? e.code : 0, stdout, stderr })); }
+    if (parts[1] === 'exec') { const argv = JSON.parse(b).argv; if (JSON.parse(argv[2]).jar.includes('.nosybob/')) return out(200, { type: 'exec', exit_status: 0, stdout: JSON.stringify({ error: 'EACCES' }) }); /* fs/write makes folders as root, commands run as sprite */ const a = argv.map(x => x.replaceAll('/home/sprite/', join(s.d, 'home/sprite/'))); return execFile(a[0], a.slice(1), (e, stdout, stderr) => out(200, { type: 'exec', exit_status: e ? e.code : 0, stdout, stderr })); }
     out(404, { error: 'no such call' });
   });
   return { srv, sprites, calls, done: () => rmSync(root, { recursive: true, force: true }) };

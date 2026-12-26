@@ -5,7 +5,7 @@ const HANDS = '/home/sprite/.nosybob/hands.mjs';
    Bob is forked from it before Alice does anything, so the two start out identical. Both are deleted at the end. */
 export async function withComputers(fly, origin, fn) {
   const tag = randomBytes(4).toString('hex'), names = { alice: `nosybob-alice-${tag}`, bob: `nosybob-bob-${tag}` }, made = [];
-  const hands = (sprite, jar) => async req => JSON.parse(await fly.exec(sprite, ['node', HANDS, JSON.stringify({ jar: `/home/sprite/.nosybob/${jar}.json`, ...req })]));
+  const hands = (sprite, jar) => async req => JSON.parse(await fly.exec(sprite, ['node', HANDS, JSON.stringify({ jar: `/home/sprite/.nosybob-${jar}.json`, ...req })]));
   try {
     made.push(names.alice); await fly.create(names.alice);
     await fly.write(names.alice, HANDS, readFileSync(new URL('./hands.js', import.meta.url)));
