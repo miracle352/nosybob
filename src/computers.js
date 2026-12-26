@@ -12,7 +12,7 @@ export async function withComputers(fly, origin, fn) {
     await fly.allowOnly(names.alice, new URL(origin).hostname);
     await fly.checkpoint(names.alice, 'before-anything');
     made.push(names.bob); await fly.fork(names.alice, 'before-anything', names.bob);
-    return await fn({ alice: new Person('Alice', origin, hands(names.alice, 'alice')), bob: new Person('Bob', origin, hands(names.bob, 'bob')), nobody: new Person('Nobody', origin, hands(names.bob, 'nobody')) });
+    return await fn({ alice: new Person('Alice', origin, hands(names.alice, 'alice')), bob: new Person('Bob', origin, hands(names.bob, 'bob')), nobody: new Person('A stranger', origin, hands(names.bob, 'nobody')) });
   } finally {
     for (const n of made.reverse()) await fly.remove(n).catch(e => { if (e.status !== 404) console.error(`Could not delete ${n}. Remove it by hand. ${e.message}`); });
   }

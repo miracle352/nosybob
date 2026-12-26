@@ -17,7 +17,7 @@ export async function owns(origin, code) {
 export async function run({ origin, code, map, people }) {
   if (!await owns(origin, code)) throw new Error('owner code not found on this app');
   const results = [], add = (check, verdict, why, proof) => results.push({ check, verdict, why, ...(proof && { proof }) });
-  const { alice, bob, nobody } = people ?? { alice: new Person('Alice', origin), bob: new Person('Bob', origin), nobody: new Person('Nobody', origin) };
+  const { alice, bob, nobody } = people ?? { alice: new Person('Alice', origin), bob: new Person('Bob', origin), nobody: new Person('A stranger', origin) };
   const secret = makeSecret('alice'), shared = makeSecret('shared'), own = makeSecret('bob');
   const attempt = async (name, fn) => { try { await fn(); } catch (e) { add(name, 'unfinished', e.message); } };
   const save = async (p, word) => { const r = await p.go(map.save, { word }); const id = r.ok && get(r.json, map.save.id); if (id == null) throw new Error(`${p.name} could not save (${r.status})`); return String(id); };

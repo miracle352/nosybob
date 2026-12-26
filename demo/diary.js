@@ -2,8 +2,8 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 const nap = ms => new Promise(r => setTimeout(r, ms));
-export function diary({ leaky = true, code = '' } = {}) {
-  const users = new Map(), sessions = new Map(), notes = []; let tickets = 1;
+export function diary({ leaky = true, code = '', restock = 10_000 } = {}) {
+  const users = new Map(), sessions = new Map(), notes = []; let tickets = 1, soldAt = 0;
   return http.createServer(async (req, res) => {
     const send = (s, b, h = {}) => { res.writeHead(s, { 'content-type': typeof b === 'string' ? 'text/plain' : 'application/json', ...h }); res.end(typeof b === 'string' ? b : JSON.stringify(b)); };
     try {
@@ -21,7 +21,7 @@ export function diary({ leaky = true, code = '' } = {}) {
       if (route === 'POST /share') { const n = notes[body.id - 1]; if (n?.by !== me) return send(404, { error: 'not found' }); if (!leaky) n.with.push(body.email); return send(200, { ok: true }); }
       // Stand-in for the diary's AI: it searches notes. The bug is searching everyone's.
       if (route === 'POST /ask') { const q = String(body.q).toLowerCase().match(/\w{4,}/g) ?? []; const hits = notes.filter(n => (leaky || mine(n)) && q.some(w => n.text.toLowerCase().includes(w))); return send(200, { answer: hits.length ? `I found this: ${hits.map(n => n.text).join(' / ')}` : 'Nothing about that.' }); }
-      if (route === 'POST /ticket') { if (tickets < 1) return send(409, { error: 'sold out' }); if (leaky) await nap(40); tickets--; return send(200, { ok: true }); }
+      if (route === 'POST /ticket') { if (tickets < 1 && Date.now() - soldAt > restock) tickets = 1; if (tickets < 1) return send(409, { error: 'sold out' }); if (leaky) await nap(40); tickets--; soldAt = Date.now(); return send(200, { ok: true }); }
       send(404, { error: 'not found' });
     } catch { send(400, { error: 'bad request' }); }
   });
