@@ -8,7 +8,7 @@ export function fakeFly({ failFork, busyOnce } = {}) {
     if (req.headers.authorization !== 'Bearer t' || req.headers['sprites-api-version'] !== '2026-12-01') return out(401, { error: 'bad' });
     calls.push(`${req.method} ${parts.slice(1).join('/') || (name ? 'sprite' : 'create')}`);
     if (busy) { busy = false; return out(429, { error: 'rate_limited' }, { 'retry-after': '0.01' }); }
-    if (!name) { const j = JSON.parse(b), d = join(root, j.name); mkdirSync(d); sprites.set(j.name, { d }); return out(201, {}); }
+    if (!name) { const j = JSON.parse(b), d = join(root, j.name); if ('labels' in j) return out(403, { error: 'this token cannot choose sprite labels' }); mkdirSync(d); sprites.set(j.name, { d }); return out(201, {}); }
     const s = sprites.get(name); if (!s) return out(404, { error: 'gone' });
     if (req.method === 'DELETE') { sprites.delete(name); return out(204); }
     if (parts[1] === 'fs') { const f = join(s.d, u.searchParams.get('path')); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, b); return out(200, {}); }

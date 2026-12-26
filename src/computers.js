@@ -7,7 +7,7 @@ export async function withComputers(fly, origin, fn) {
   const tag = randomBytes(4).toString('hex'), names = { alice: `nosybob-alice-${tag}`, bob: `nosybob-bob-${tag}` }, made = [];
   const hands = (sprite, jar) => async req => JSON.parse(await fly.exec(sprite, ['node', HANDS, JSON.stringify({ jar: `/home/sprite/.nosybob/${jar}.json`, ...req })]));
   try {
-    made.push(names.alice); await fly.create(names.alice, ['nosybob']);
+    made.push(names.alice); await fly.create(names.alice);
     await fly.write(names.alice, HANDS, readFileSync(new URL('./hands.js', import.meta.url)));
     await fly.allowOnly(names.alice, new URL(origin).hostname);
     await fly.checkpoint(names.alice, 'before-anything');

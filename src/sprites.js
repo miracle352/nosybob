@@ -16,7 +16,7 @@ export class Sprites {
     }
   }
   at = (name, rest = '') => `/${encodeURIComponent(name)}${rest}`;
-  create = (name, labels = []) => this.call('POST', '', { name, labels });
+  create = name => this.call('POST', '', { name });
   remove = name => this.call('DELETE', this.at(name));
   write = (name, path, data) => this.call('PUT', this.at(name, `/fs/write?path=${encodeURIComponent(path)}&mkdirParents=true`), data, { raw: true });
   allowOnly = (name, domain) => this.call('POST', this.at(name, '/policy/network'), { rules: [{ action: 'allow', domain }] });
