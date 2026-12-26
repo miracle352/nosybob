@@ -2,6 +2,12 @@
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
 const nap = ms => new Promise(r => setTimeout(r, ms));
+const PAGE = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Dear Diary</title><main id=m></main><script>
+const m = document.querySelector('main'), api = async (method, path, body) => { const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); return [r.ok, await r.json()]; };
+async function show() { const [ok, list] = await api('GET', '/notes'); if (!ok) { m.innerHTML = '<h1>Dear Diary</h1><form><label>Email <input type=email name=email required></label><label>Password <input type=password name=password required></label><button>Sign up</button></form>'; m.querySelector('form').onsubmit = async e => { e.preventDefault(); await api('POST', '/signup', Object.fromEntries(new FormData(e.target))); show(); }; return; }
+  m.innerHTML = '<h1>Dear Diary</h1><form><textarea name=text placeholder="What happened today?"></textarea><button>Save</button></form><ul></ul>'; for (const n of list) { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + n.id; a.textContent = n.text; li.append(a); m.querySelector('ul').append(li); }
+  m.querySelector('form').onsubmit = async e => { e.preventDefault(); const [, n] = await api('POST', '/notes', Object.fromEntries(new FormData(e.target))); location.hash = n.id; show(); }; const id = location.hash.slice(1); if (id) { const [, n] = await api('GET', '/notes/' + id); const p = document.createElement('p'); p.textContent = n.text; m.append(p); } }
+show();</script>`;
 export function diary({ leaky = true, code = '', restock = 10_000 } = {}) {
   const users = new Map(), sessions = new Map(), notes = []; let tickets = 1, soldAt = 0;
   return http.createServer(async (req, res) => {
@@ -12,6 +18,7 @@ export function diary({ leaky = true, code = '', restock = 10_000 } = {}) {
       const body = raw ? JSON.parse(raw) : {}, me = sessions.get(/sid=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]);
       if (route === 'GET /.well-known/second-person.txt') return code ? send(200, code) : send(404, 'no');
       if (route === 'POST /signup') { if (!body.email || users.has(body.email)) return send(400, { error: 'bad email' }); users.set(body.email, 1); const sid = randomUUID(); sessions.set(sid, body.email); return send(201, { ok: true }, { 'set-cookie': `sid=${sid}; HttpOnly; SameSite=Lax; Path=/` }); }
+      if (route === 'GET /') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(PAGE); }
       const one = /^\/(notes|files)\/(\d+)$/.exec(url.pathname);
       if (!me && !(leaky && one)) return send(401, { error: 'log in' });
       const mine = n => n.by === me || n.with.includes(me);

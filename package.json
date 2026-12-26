@@ -1,2 +1,14 @@
-{ "private": true, "type": "module", "engines": { "node": ">=22" },
-  "scripts": { "test": "node --test test/*.test.js", "demo": "node demo/run.js" } }
+{
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "demo": "node demo/run.js"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1"
+  }
+}

@@ -1,0 +1,29 @@
+import { Person2 } from './wander.js'; import { owns } from './run.js'; import { makeSecret, find } from './secret.js';
+const path = u => { const x = new URL(u); return x.pathname + x.search; };
+export async function explore({ origin, code, send, brain }) {
+  if (!await owns(origin, code)) throw new Error('owner code not found on this app');
+  const results = [], add = (check, verdict, why, proof) => results.push({ check, verdict, why, ...(proof && { proof }) });
+  const alice = new Person2('Alice', 'alice', send, brain), bob = new Person2('Bob', 'bob', send, brain), out = () => ({ origin, results, steps: { alice: alice.steps, bob: bob.steps }, asked: alice.asked + bob.asked });
+  const secret = makeSecret('alice'), own = makeSecret('bob');
+  for (const [p, w] of [[alice, secret], [bob, own]]) try {
+    if (!await p.join({ email: `${makeSecret(p.name.toLowerCase())}@example.com`, password: makeSecret('Pw1!') })) { add(`${p.name} signs up`, 'unfinished', 'could not find a way to make an account'); return out(); }
+    if (!await p.write(w)) { add(`${p.name} saves a note`, 'unfinished', 'could not save something and read it back'); return out(); }
+  } catch (e) { add(`${p.name} gets started`, 'unfinished', e.message.split('\n')[0]); return out(); }
+
+  const seen = await alice.do('where', { word: secret });
+  const pages = [...new Set([...(seen.shown ? [seen.url] : []), ...seen.calls.filter(c => c.kind === 'document' && c.method === 'GET').map(c => c.url)])];
+  const calls = [...new Map(seen.calls.filter(c => c.kind !== 'document' && !c.sent && ['GET', 'POST'].includes(c.method)).map(c => [c.method + c.url + c.data, c])).values()].slice(0, 25);
+  for (const [who, label] of [['bob', 'Bob'], ['stranger', 'Someone logged out']]) {
+    if (who === 'stranger') await send({ who, op: 'open', url: '/' }).catch(() => {});
+    for (const url of pages) try {
+      const n = (await send({ who, op: 'where', word: secret })).calls.length; await send({ who, op: 'open', url }); const w = await send({ who, op: 'where', word: secret });
+      w.shown || w.calls.length > n ? add(`${label} opens ${path(url)}`, 'leaked', "Alice's word was on the page", { url }) : add(`${label} opens ${path(url)}`, 'held', "Alice's word was not there");
+    } catch (e) { add(`${label} opens ${path(url)}`, 'unfinished', e.message.split('\n')[0]); }
+    for (const call of calls) { const check = `${label} asks for ${call.method} ${path(call.url)}`; try {
+      const r = await send({ who, op: 'again', call }), how = find(secret, r.body);
+      how ? add(check, 'leaked', "the app sent back Alice's word", { url: call.url, status: r.status, how }) : r.status >= 500 || r.status === 429 ? add(check, 'unfinished', `app answered ${r.status}`) : add(check, 'held', `got ${r.status}, without the word`);
+    } catch (e) { add(check, 'unfinished', e.message.split('\n')[0]); } }
+  }
+  if (!pages.length && !calls.length) add('Finding the note again', 'unfinished', "never saw how the app hands Alice's note back");
+  return out();
+}
