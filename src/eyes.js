@@ -5,7 +5,7 @@ export class Eyes {
   constructor({ origin, chrome = process.env.CHROME }) { Object.assign(this, { origin: new URL(origin).origin, chrome, people: new Map() }); }
   async person(who) {
     if (this.people.has(who)) return this.people.get(who);
-    this.browser ??= await chromium.launch({ executablePath: this.chrome || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
+    this.browser ??= await chromium.launch({ handleSIGTERM: false, executablePath: this.chrome || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
     const context = await this.browser.newContext(), page = await context.newPage(), p = { context, page, calls: [], pending: new Set() };
     page.setDefaultTimeout(8000); page.on('dialog', d => d.accept().catch(() => {}));
     context.on('response', res => { const t = (async () => {
@@ -18,7 +18,7 @@ export class Eyes {
   async settle(p) { await p.page.waitForLoadState('networkidle', { timeout: 4000 }).catch(() => {}); await p.page.waitForTimeout(150); await Promise.allSettled([...p.pending]); }
   async do({ who, op, n, value, url, word, call }) {
     const p = await this.person(who), at = `[data-nb="${n}"]`;
-    if (op === 'open') { const u = new URL(url ?? '/', this.origin); if (u.origin !== this.origin) throw new Error(`refusing to leave ${this.origin}`); const r = await p.page.goto(u.href, { waitUntil: 'domcontentloaded', timeout: 20_000 }); await this.settle(p); return { status: r?.status() ?? 0, ...await this.look(p) }; }
+    if (op === 'open') { const u = new URL(url ?? '/', this.origin); if (u.origin !== this.origin) throw new Error(`refusing to leave ${this.origin}`); const go = { waitUntil: 'domcontentloaded', timeout: 20_000 }, r = await p.page.goto(u.href, go) ?? await p.page.reload(go);   /* a change after # alone loads nothing */ await this.settle(p); return { status: r?.status() ?? 0, ...await this.look(p) }; }
     if (op === 'look') return this.look(p);
     if (op === 'fill') { await p.page.fill(at, value); return {}; }
     if (op === 'tick') { await p.page.check(at, { force: true }); return {}; }

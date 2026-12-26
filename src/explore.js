@@ -1,5 +1,5 @@
 import { Person2 } from './wander.js'; import { owns } from './run.js'; import { makeSecret, find } from './secret.js';
-const path = u => { const x = new URL(u); return x.pathname + x.search; };
+const path = u => { const x = new URL(u); return x.pathname + x.search + (x.hash.length > 1 ? x.hash : ''); };
 export async function explore({ origin, code, send, brain }) {
   if (!await owns(origin, code)) throw new Error('owner code not found on this app');
   const results = [], add = (check, verdict, why, proof) => results.push({ check, verdict, why, ...(proof && { proof }) });
