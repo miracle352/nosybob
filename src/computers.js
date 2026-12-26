@@ -4,10 +4,10 @@ const HANDS = '/home/sprite/.nosybob/hands.mjs';
 const pair = () => { const tag = randomBytes(4).toString('hex'); return { alice: `nosybob-alice-${tag}`, bob: `nosybob-bob-${tag}` }; };
 /* Alice gets a new Sprite that can reach the app and nothing else.
    Bob is forked from it before Alice does anything, so the two start out identical. Both are deleted at the end. */
-async function twoSprites(fly, origin, config, prepare, fn) {
+async function twoSprites(fly, origin, prepare, fn) {
   const names = pair(), made = [];
   try {
-    made.push(names.alice); await fly.create(names.alice, config);
+    made.push(names.alice); await fly.create(names.alice);
     await prepare(names.alice);
     await fly.allowOnly(names.alice, new URL(origin).hostname);
     await fly.checkpoint(names.alice, 'before-anything');
@@ -19,22 +19,26 @@ async function twoSprites(fly, origin, config, prepare, fn) {
 }
 const file = name => readFileSync(new URL(`./${name}`, import.meta.url));
 
-export const withComputers = (fly, origin, fn) => twoSprites(fly, origin, undefined, s => fly.write(s, HANDS, file('hands.js')), names => {
+export const withComputers = (fly, origin, fn) => twoSprites(fly, origin, s => fly.write(s, HANDS, file('hands.js')), names => {
   const hands = (sprite, jar) => async req => JSON.parse(await fly.exec(sprite, ['node', HANDS, JSON.stringify({ jar: `/home/sprite/.nosybob-${jar}.json`, ...req })]));
   return fn({ alice: new Person('Alice', origin, hands(names.alice, 'alice')), bob: new Person('Bob', origin, hands(names.bob, 'bob')), nobody: new Person('A stranger', origin, hands(names.bob, 'nobody')) });
 });
 
-// The same, with a real browser on each. The image already has Chromium in it.
-const DIR = '/opt/nosybob', IMAGE = 'mcr.microsoft.com/playwright:v1.66.1-noble', LIB = 'playwright-core@1.66.1';
-export const withBrowsers = (fly, origin, fn, say = () => {}) => twoSprites(fly, origin, { image_url: IMAGE, max_cpus: 2, max_ram_gb: 4, max_disk_gb: 20, idle_timeout_ms: 120_000 }, async s => {
+// The same, with a real browser on each. Alice installs it before her network is locked; Bob gets it by being forked from her.
+const DIR = '/home/sprite/nosybob-kit', LIB = 'playwright-core@1.66.1', env = { PLAYWRIGHT_BROWSERS_PATH: `${DIR}/browsers` };
+export const withBrowsers = (fly, origin, fn, say = () => {}) => twoSprites(fly, origin, async s => {
   say('Alice has a computer');
+  await fly.exec(s, ['mkdir', '-p', DIR]);   // made by the sprite user, so npm can write there
   for (const f of ['eyes.js', 'window.js', 'ask.js']) await fly.write(s, `${DIR}/${f}`, file(f));
   await fly.write(s, `${DIR}/package.json`, '{"type":"module"}');
-  await fly.exec(s, ['npm', 'install', '--prefix', DIR, '--no-audit', '--no-fund', LIB], 180_000);   // before the network is locked
-  await fly.service(s, 'window', { argv: ['node', `${DIR}/window.js`], env: { APP: new URL(origin).origin, PLAYWRIGHT_BROWSERS_PATH: '/ms-playwright' } });
+  await fly.exec(s, ['npm', 'install', '--prefix', DIR, '--no-audit', '--no-fund', LIB], { timeout_ms: 180_000 });
+  say('Installing a browser');
+  await fly.exec(s, ['node', `${DIR}/node_modules/playwright-core/cli.js`, 'install', '--with-deps', '--only-shell', 'chromium'], { timeout_ms: 280_000, env });
+  const node = (await fly.exec(s, ['node', '-p', 'process.execPath'])).trim();   // services don't get the usual PATH
+  await fly.service(s, 'window', { argv: [node, `${DIR}/window.js`], env: { APP: new URL(origin).origin, ...env } });
   say('Alice has a browser');
 }, names => {
   say('Bob has the same one');
   // Alice moves on her Sprite. Bob and the stranger move on Bob's.
-  return fn(async cmd => { const a = JSON.parse(await fly.exec(cmd.who === 'alice' ? names.alice : names.bob, ['node', `${DIR}/ask.js`, JSON.stringify(cmd)], 90_000)); if (a.error) throw new Error(a.error); return a.ok; });
+  return fn(async cmd => { const a = JSON.parse(await fly.exec(cmd.who === 'alice' ? names.alice : names.bob, ['node', `${DIR}/ask.js`, JSON.stringify(cmd)], { timeout_ms: 90_000 })); if (a.error) throw new Error(a.error); return a.ok; });
 });

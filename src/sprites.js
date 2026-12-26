@@ -16,16 +16,16 @@ export class Sprites {
     }
   }
   at = (name, rest = '') => `/${encodeURIComponent(name)}${rest}`;
-  create = (name, config) => this.call('POST', '', { name, ...(config && { config }) }, { timeout: 600_000 });
+  create = name => this.call('POST', '', { name });   // a token limited by name may not choose anything else
   service = (name, id, process) => this.call('PUT', this.at(name, `/services/${id}`), { process, restart: 'always' });
   remove = name => this.call('DELETE', this.at(name));
   write = (name, path, data) => this.call('PUT', this.at(name, `/fs/write?path=${encodeURIComponent(path)}&mkdirParents=true`), data, { raw: true });
   allowOnly = (name, domain) => this.call('POST', this.at(name, '/policy/network'), { rules: [{ action: 'allow', domain }] });
   checkpoint = (name, id) => this.call('POST', this.at(name, '/checkpoint'), { id });
   fork = (from, id, to) => this.call('POST', this.at(from, '/fork'), { id, new_sprite_name: to });
-  async exec(name, argv, timeout_ms = 60_000) {
-    const done = (await this.call('POST', this.at(name, '/exec'), { argv, stream: false, timeout_ms, max_output_bytes: 9_000_000 }, { timeout: timeout_ms + 60_000 })).findLast(e => e.type === 'exec');
-    if (!done || done.exit_status !== 0 || done.truncated) throw new Error(`command failed on ${name}: ${done ? done.stderr?.trim().slice(0, 200) || (done.truncated ? 'output cut short' : `exit ${done.exit_status}`) : 'no result'}`);
+  async exec(name, argv, { timeout_ms = 60_000, env } = {}) {
+    const done = (await this.call('POST', this.at(name, '/exec'), { argv, env, stream: false, timeout_ms, max_output_bytes: 9_000_000 }, { timeout: timeout_ms + 60_000 })).findLast(e => e.type === 'exec');
+    if (!done || done.exit_status !== 0 || done.truncated) throw new Error(`command failed on ${name}: ${done ? done.stderr?.trim().slice(-300) || (done.truncated ? 'output cut short' : `exit ${done.exit_status}`) : 'no result'}`);
     return done.stdout;
   }
 }
