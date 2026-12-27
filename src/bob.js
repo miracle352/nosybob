@@ -99,7 +99,7 @@ export class Bob {
       { role: 'user', content: text },
     ];
     for (let i = 0; i < STEPS; i++) {
-      const raw = await this.model(said, { max: 500 }),
+      const raw = await this.model(said),
         a = firstJson(raw) ?? { say: raw.trim() };
       if (a.use && a.use in TOOLS && i < STEPS - 1) {
         said.push(

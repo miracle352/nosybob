@@ -18,5 +18,5 @@ Use only the facts below. Never call anything safe or secure. "held" means you c
           ]
         : []),
     ],
-    { max: 300, temperature: 0.4 },
+    { temperature: 0.4 },
   );

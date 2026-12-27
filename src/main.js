@@ -163,3 +163,6 @@ home({
 }).listen(PORT, () =>
   console.log(`home on ${PORT}. runs ${start ? 'on' : 'off'}. connectors: ${Object.keys(links).join(', ') || 'none'}`),
 );
+
+// If the last note had to be the plain one, he tries again now that he's awake.
+if (model && notes.last.everyone?.by === 'code') notes.leave().catch(e => console.error('note:', e.message));

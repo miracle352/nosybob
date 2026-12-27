@@ -2,6 +2,7 @@
 //
 //   node up.js --org my-org --owner "Ada"     the first time. Your answers are kept in bob.json
 //   node up.js                                after that
+//   node up.js quick                          sends new code up without sending him round. About a minute
 //   node up.js desk                           opens your private desk
 //   node up.js fixed / leaky                  closes or opens the hole in the practice diary, then sends him round
 //
@@ -22,7 +23,7 @@ const here = dirname(fileURLToPath(import.meta.url)),
 const kept = existsSync(notes) ? JSON.parse(readFileSync(notes, 'utf8')) : {},
   given = Object.fromEntries(['org', 'name', 'owner', 'repo', 'site'].map(k => [k, flag(k)]).filter(([, v]) => v)),
   me = { name: 'nosybob-home', owner: '', repo: '', ...kept, ...given };
-const command = args.find(a => ['desk', 'fixed', 'leaky'].includes(a));
+const command = args.find(a => ['desk', 'fixed', 'leaky', 'quick'].includes(a));
 if (!me.org) {
   console.log(
     'Which Fly organization should Bob live in? Run "fly orgs list" to see yours, then:\n\n  node up.js --org your-org --owner "Your name"\n',
@@ -193,7 +194,7 @@ if (command === 'desk') {
   rmSync(tmp, { recursive: true, force: true });
   process.exit();
 }
-if (command) {
+if (command === 'fixed' || command === 'leaky') {
   const site = address();
   await step(`Making the diary ${command}`, () => diary(command === 'leaky'));
   await hello('diary');
@@ -234,26 +235,28 @@ await step('Sending it up', () => {
     `cd ${H}/nosybob && rm -rf site src demo && tar xzf ${H}/data/code.tgz --strip-components=1 -C ${H}/nosybob && rm -f ${H}/data/code.tgz`,
   );
 });
-await step('Making a token that can only touch Alice and Bob', () => {
-  const t = go(FLY, [
-    'tokens',
-    'create',
-    'sprites',
-    '--org',
-    ORG,
-    '--name',
-    'nosybob-site',
-    '--expiry',
-    TOKEN_LIFE,
-    '--name-prefix',
-    'nb-',
-  ]);
-  if (!t) throw new Error('Fly gave back an empty token');
-  writeFileSync(join(tmp, 'token'), t, { mode: 0o600 });
-  push(join(tmp, 'token'), `${H}/data/token.new`);
-  inside(`umask 077; cat ${H}/data/token.new > ${H}/data/token && chmod 600 ${H}/data/token && rm -f ${H}/data/token.new`);
-  rmSync(join(tmp, 'token'));
-});
+const quick = command === 'quick';
+if (!quick)
+  await step('Making a token that can only touch Alice and Bob', () => {
+    const t = go(FLY, [
+      'tokens',
+      'create',
+      'sprites',
+      '--org',
+      ORG,
+      '--name',
+      'nosybob-site',
+      '--expiry',
+      TOKEN_LIFE,
+      '--name-prefix',
+      'nb-',
+    ]);
+    if (!t) throw new Error('Fly gave back an empty token');
+    writeFileSync(join(tmp, 'token'), t, { mode: 0o600 });
+    push(join(tmp, 'token'), `${H}/data/token.new`);
+    inside(`umask 077; cat ${H}/data/token.new > ${H}/data/token && chmod 600 ${H}/data/token && rm -f ${H}/data/token.new`);
+    rmSync(join(tmp, 'token'));
+  });
 await step('Starting the practice apps', () => {
   diary(true);
   for (const n of ['pinboard', 'vault', 'helpdesk']) register(n, PRACTICE[n], 'demo/ground-serve.js', { APP: n, CODE: 'demo' });
@@ -273,30 +276,47 @@ for (const n of Object.keys(PRACTICE)) await hello(n);
 await step('Checking the front page', () => until(() => get(site + '/', t => t.includes('Nosy Bob'))));
 await step('Checking his desk', () => until(() => get(site + '/api/desk', t => t.includes('"guest"'))));
 rmSync(tmp, { recursive: true, force: true });
-await step('Setting his alarm for 2:10 every night', () => {
-  const how = [
-    '-o',
-    ORG,
-    S,
-    'bobs-round',
-    '--cron',
-    '10 2 * * *',
-    '--exec',
-    '--timeout',
-    '60m',
-    '--after',
-    'sleep_if_woken',
-    '--',
-    NODE,
-    `${H}/nosybob/src/nightly.js`,
-  ];
-  try {
-    fly('automations', 'create', ...how);
-  } catch {
-    fly('automations', 'update', ...how);
-  }
-});
+if (!quick)
+  await step('Setting his alarm for 2:10 every night', () => {
+    const how = [
+      '-o',
+      ORG,
+      S,
+      'bobs-round',
+      '--cron',
+      '10 2 * * *',
+      '--exec',
+      '--timeout',
+      '60m',
+      '--after',
+      'sleep_if_woken',
+      '--',
+      NODE,
+      `${H}/nosybob/src/nightly.js`,
+    ];
+    try {
+      fly('automations', 'create', ...how);
+    } catch {
+      fly('automations', 'update', ...how);
+    }
+  });
 
+if (quick) {
+  // He rewrites a plain note when he wakes up, which takes a few seconds.
+  const note = await step('Waiting for his note', async () => {
+    for (let i = 0; ; i++) {
+      const d = await fetch(site + '/api/desk')
+        .then(r => r.json())
+        .catch(() => ({}));
+      if (d.note?.by === 'bob' || i > 12) return d.note;
+      await wait(4000);
+    }
+  });
+  console.log(
+    `\nHis note, ${note?.by === 'bob' ? 'in his own words' : 'the plain one'}:\n${note?.text ?? '(none)'}${note?.by === 'bob' ? '' : '\n\n' + logs(/note:/)}\n\nFront page  ${site}\nYour desk   node up.js desk`,
+  );
+  process.exit(0);
+}
 tell(await rounds(site));
 const r = await fetch(site + '/api/best')
     .then(r => r.json())

@@ -101,10 +101,10 @@ export async function pretendModel(answer) {
     srv = http.createServer(async (q, r) => {
       let b = '';
       for await (const c of q) b += c;
-      const { messages } = JSON.parse(b);
+      const { messages, max_tokens } = JSON.parse(b);
       seen.push(messages);
       r.writeHead(200, { 'content-type': 'application/json' });
-      r.end(JSON.stringify({ choices: [{ message: { content: await answer(messages) } }] }));
+      r.end(JSON.stringify({ choices: [{ message: { content: await answer(messages, max_tokens) } }] }));
     });
   return {
     url: await listen(srv),

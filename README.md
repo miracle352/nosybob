@@ -102,6 +102,7 @@ The first command makes the Sprite, starts everything and sends him round his pr
 If you want issues for the practice apps too, add `--repo you/some-repo`. Your own apps only get issues in a repo you name for each one.
 
 ```
+node up.js quick    # send new code up without sending him round
 node up.js fixed    # close the hole in the practice diary, watch him close his issue
 node up.js leaky    # open it again
 node demo/site.js   # the whole thing on your laptop, no keys. Set CHROME to where your Chrome is

@@ -300,3 +300,20 @@ test('a note with something wrong in it gets one more go, and is told why', asyn
   assert.match(a.heard[1], /left out Pinboard/);
   assert.equal((await go(['Vault is secure. Pinboard is open.', 'Vault is secure. Pinboard is open.'])).by, 'code');
 });
+
+test('a model that spends its whole limit thinking gets more room, and an empty answer is never passed on', async () => {
+  const rooms = [],
+    thinker = await pretendModel((m, max) => (rooms.push(max), max < 5000 ? '' : 'Here I am.'));
+  assert.equal(await makeModel({ url: thinker.url })([{ role: 'user', content: 'x' }]), 'Here I am.');
+  assert.equal(rooms.length, 2);
+  thinker.stop();
+  const parts = await pretendModel(() => [
+    { type: 'text', text: 'In ' },
+    { type: 'text', text: 'parts.' },
+  ]);
+  assert.equal(await makeModel({ url: parts.url })([]), 'In parts.');
+  parts.stop();
+  const mute = await pretendModel(() => null);
+  await assert.rejects(makeModel({ url: mute.url })([]), /nothing twice/);
+  mute.stop();
+});
