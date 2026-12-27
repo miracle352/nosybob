@@ -1,7 +1,7 @@
 // Nosy Bob's page. The run you see is real: pictures from Alice's and Bob's browsers, in the order they happened.
 import { View, INK, film } from './film.js';
 import { Fit } from './type.js';
-import { START, END, NEWS, next, path, day, eye as EYE, circle } from './story.js';
+import { START, END, NEWS, next, path, day, eye as EYE, circle, legend, linkButton, proof, framed } from './story.js';
 const $ = id => document.getElementById(id),
   all = (q, e = document) => [...e.querySelectorAll(q)],
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -259,7 +259,10 @@ for (const h of all('h2.fit'))
           ? { x: mouse.x, y: mouse.y - b.top }
           : {
               x: W * (0.5 + (tall ? 0.2 : 0.13) * Math.sin(t * 0.62)),
-              y: H * (tall ? 0.42 : 0.47) + H * 0.11 * Math.sin(t * 0.93 + 1),
+              y: Math.min(
+                H * (tall ? 0.42 : 0.47) + H * 0.11 * Math.sin(t * 0.93 + 1),
+                sec.querySelector('.foot').offsetTop - big * 1.78,
+              ),
             },
         g = glide(mine ? 16 : 3, dt);
       L.x += (to.x - L.x) * g;
@@ -731,69 +734,54 @@ fetch('/api/ground')
     tape(apps);
     if (!apps.length) return;
     $('rounds').hidden = false;
+    $('rounds').querySelector('.lead').after(legend());
     $('beat').replaceChildren(
       ...apps.map((a, n) => {
         const w = a.nights[0],
           card = el('article', '', w?.verdict),
-          port = el('a', '', 'port'),
+          pic = el('div', '', 'pic'),
+          port = el('div', '', 'port'),
           c = document.createElement('canvas'),
-          place = PLACE[a.name.toLowerCase()] ?? Object.values(PLACE)[n % 4],
-          v = film(place);
-        port.href = a.origin;
-        port.target = '_blank';
-        port.rel = 'noopener';
-        port.setAttribute('aria-label', `Open ${a.name}`);
+          v = film(PLACE[a.name.toLowerCase()] ?? Object.values(PLACE)[n % 4]),
+          body = el('div', '', 'body'),
+          eyes = el('div', '', 'eyes'),
+          last = a.nights.slice(0, 7).reverse(),
+          acts = el('div', '', 'pair');
         port.append(c);
-        const h = el('h3'),
-          l = el('a', a.name);
-        l.href = a.origin;
-        l.target = '_blank';
-        l.rel = 'noopener';
-        h.append(l);
-        const eyes = el('div', '', 'eyes');
-        for (const x of a.nights.slice(0, 7).reverse()) eyes.append(EYE(x.verdict, `${day(x.at)}: ${NEWS[x.news]}`));
-        card.append(
-          port,
-          h,
-          el(
-            'p',
-            w
-              ? LAST[w.verdict] +
-                  (w.asked
-                    ? ` He asked an AI the way ${w.asked} ${w.asked === 1 ? 'time' : 'times'}.`
-                    : w.recalled
-                      ? ' He remembered the way in.'
-                      : '')
-              : 'His first visit is tonight.',
-            'now',
-          ),
+        pic.append(port);
+        for (const x of last) eyes.append(EYE(x.verdict, `${day(x.at)}: ${NEWS[x.news]}`));
+        body.append(
+          el('h3', a.name),
           el('p', a.about, 'about'),
+          el('p', last.length > 1 ? `His last ${last.length} visits` : 'His first visit', 'count'),
           eyes,
         );
-        if (a.issue) {
-          const g = el('a', 'Read the issue he opened');
-          g.href = a.issue;
-          card.append(g);
-        }
-        const view = new View(c, { per: 4.6, lo: 0.1, hi: 0.72, ink: INK.bone, look: 1.35, swirl: 0.5 });
+        acts.append(linkButton('Open the app', a.origin, '', true), linkButton('What he found', `/desk#see-${a.id}`, ''));
+        card.append(el('p', w ? LAST[w.verdict] : 'His first visit is tonight.', 'now'), pic, body, acts);
+        const view = new View(c, { per: 3.6, lo: 0.1, hi: 0.72, swirl: 0.5 });
         view.src = v;
-        const L = { x: 0, y: 0, r: 0 };
-        let over = false;
-        port.addEventListener('pointermove', e => {
-          const b = port.getBoundingClientRect();
-          over = true;
-          L.x = e.clientX - b.left;
-          L.y = e.clientY - b.top;
-        });
-        port.addEventListener('pointerleave', () => {
-          over = false;
-        });
         v.preload = 'metadata';
-        part(port, {
+        part(card, {
           films: [v],
-          run(t, dt) {
-            L.r += ((over ? view.w * 0.3 : 0) - L.r) * glide(9, dt);
-            view.lens = L.r > 3 ? L : null;
+          // The real picture is only fetched once somebody scrolls this far.
+          enter() {
+            if (w && !this.asked) {
+              this.asked = true;
+              proof(w.run).then(
+                p =>
+                  p &&
+                  pic.prepend(
+                    ...framed(
+                      p,
+                      p.box
+                        ? `Alice's private note on ${p.who === 'bob' ? "Bob's" : "a stranger's"} screen in ${a.name}`
+                        : `What Bob saw in ${a.name}`,
+                    ),
+                  ),
+              );
+            }
+          },
+          run(t) {
             view.core = [view.w * (0.5 + 0.1 * Math.sin(t * 0.5 + n * 2)), view.t * (0.55 + 0.08 * Math.cos(t * 0.4 + n))];
             view.draw(t);
           },
@@ -999,9 +987,7 @@ const notebook = a => {
   if (!a.nights.length) $('book').append(el('li', 'His first visit is tonight.'));
   $('issue').hidden = !a.issue;
   if (a.issue) {
-    const l = el('a', 'the GitHub issue he opened');
-    l.href = a.issue;
-    $('issue').replaceChildren('See ', l, '.');
+    $('issue').replaceChildren(linkButton('See the GitHub issue', a.issue, 'btn line', true));
   }
 };
 const mine = new URLSearchParams(location.search).get('app');

@@ -148,3 +148,77 @@ export function circle(b) {
     c = h / 2 + 16;
   return `M${cx - a * 0.7} ${cy - c * 0.9} C${cx + a * 0.5} ${cy - c * 1.45} ${cx + a * 1.12} ${cy - c * 0.5} ${cx + a} ${cy + c * 0.2} S${cx - a * 0.2} ${cy + c * 1.35} ${cx - a * 0.85} ${cy + c * 0.75} S${cx - a * 1.08} ${cy - c * 0.8} ${cx + a * 0.1} ${cy - c * 1.12}`;
 }
+
+/** What the eyes mean, wherever they're shown. */
+export function legend() {
+  const box = document.createElement('p');
+  box.className = 'legend';
+  for (const [v, text] of [
+    ['leaked', 'He got in'],
+    ['held', "He couldn't get in"],
+    ['unfinished', "He got lost, so it doesn't count"],
+  ]) {
+    const s = document.createElement('span');
+    s.append(eye(v), text);
+    box.append(s);
+  }
+  return box;
+}
+/** A link that looks like a button. Ones that open a new tab say so with a small icon. */
+export function linkButton(text, href, cls, out) {
+  const a = document.createElement('a');
+  a.className = cls;
+  a.href = href;
+  a.append(text);
+  if (out) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 12 12');
+    s.setAttribute('role', 'img');
+    s.setAttribute('aria-label', 'opens in a new tab');
+    s.innerHTML =
+      '<path d="M4 1.5H1.5v9h9V8M7 1.5h3.5V5M10.2 1.8 5.4 6.6" fill="none" stroke="currentColor" stroke-width="1.6"/>';
+    a.append(s);
+  }
+  return a;
+}
+const seen = new Map();
+/** The picture that says it best: Alice's word on somebody else's screen, or else the last thing Bob saw. */
+export function proof(run) {
+  if (!seen.has(run))
+    seen.set(
+      run,
+      fetch(`/api/runs/${run}/live`)
+        .then(async r => {
+          if (!r.ok) return null;
+          const shots = (await r.text())
+              .split('\n')
+              .filter(l => l.startsWith('data: '))
+              .map(l => JSON.parse(l.slice(6)))
+              .filter(e => e.type === 'shot'),
+            s = shots.findLast(e => e.who !== 'alice' && e.box) ?? shots.findLast(e => e.who === 'bob') ?? shots.at(-1);
+          return s ? { src: `/api/runs/${run}/shot/${s.shot}`, box: s.who === 'alice' ? null : s.box, who: s.who } : null;
+        })
+        .catch(() => null),
+    );
+  return seen.get(run);
+}
+/** That picture, with her word circled if it's there. */
+export function framed(p, alt) {
+  const i = document.createElement('img'),
+    out = [i];
+  i.alt = alt;
+  i.src = p.src;
+  if (p.box) {
+    const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+      c = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    s.setAttribute('viewBox', '0 0 800 600');
+    s.setAttribute('aria-hidden', 'true');
+    c.setAttribute('pathLength', 1);
+    c.setAttribute('d', circle(p.box));
+    s.append(c);
+    out.push(s);
+  }
+  return out;
+}

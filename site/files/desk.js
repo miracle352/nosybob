@@ -1,6 +1,6 @@
 // Bob's desk. Left: Bob, on film, and your conversation. Right: his note, your apps, and what he remembers.
 import { View, film } from './film.js';
-import { START, NEWS, next, day, eye, circle } from './story.js';
+import { START, NEWS, next, day, eye, legend, linkButton, proof, framed } from './story.js';
 
 const $ = id => document.getElementById(id),
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -205,7 +205,7 @@ function cards(list) {
             hits(c.hits);
             $('memory').scrollIntoView();
           },
-          'quiet',
+          'chip',
         );
       p.append(a);
       $('talk').append(p);
@@ -240,59 +240,23 @@ const SAID = {
   door: "I could read Alice's note without signing in at all.",
   list: "Alice's note was in a list your app sent me.",
 };
-const proofs = new Map();
-/** The picture that proves it: the last thing Bob saw with her word on it. */
-async function proof(run) {
-  if (!proofs.has(run))
-    proofs.set(
-      run,
-      (async () => {
-        const r = await fetch(`/api/runs/${run}/live`);
-        if (!r.ok) return null;
-        const list = (await r.text())
-          .split('\n')
-          .filter(l => l.startsWith('data: '))
-          .map(l => JSON.parse(l.slice(6)));
-        const s = list.findLast(e => e.type === 'shot' && e.who !== 'alice' && e.box);
-        return s ? { src: `/api/runs/${run}/shot/${s.shot}`, box: s.box, who: s.who } : null;
-      })().catch(() => null),
-    );
-  return proofs.get(run);
-}
 function picture(p) {
-  const f = el('figure', '', 'pic'),
-    i = el('img'),
-    s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
-    c = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  i.alt = "Alice's private note on Bob's screen";
-  i.src = p.src;
-  s.setAttribute('viewBox', '0 0 800 600');
-  s.setAttribute('aria-hidden', 'true');
-  c.setAttribute('pathLength', 1);
-  c.setAttribute('d', circle(p.box));
-  s.append(c);
+  const f = el('figure', '', 'pic');
   f.append(
-    i,
-    s,
+    ...framed(p, "Alice's private note on Bob's screen"),
     el(
       'figcaption',
       p.who === 'bob' ? "Bob's own screen, with Alice's note on it." : "A stranger's screen, with Alice's note on it.",
     ),
   );
-  i.onerror = () => f.remove();
   return f;
 }
 function appRow(a) {
   const n = a.nights[0],
     row = el('article', '', `app ${a.busy ? '' : (n?.verdict ?? '')}`),
     line = el('div', '', 'line'),
-    h = el('h3'),
-    link = el('a', a.title);
+    h = el('h3', a.title);
   row.dataset.app = a.id;
-  link.href = a.origin;
-  link.target = '_blank';
-  link.rel = 'noopener';
-  h.append(link);
   const go = button(
     a.busy ? 'Out now' : 'Send Bob now',
     async () => {
@@ -314,22 +278,25 @@ function appRow(a) {
   const mid = el('div', '', 'mid');
   mid.append(note);
   if (a.about) mid.append(el('p', a.about, 'about'));
-  line.append(h, go, mid, el('span'), strip);
+  const acts = el('div', '', 'does');
+  if (!a.busy && n) {
+    const more = button(
+      open.has(a.id) ? 'Close' : 'What he found',
+      () => {
+        touched = true;
+        open.has(a.id) ? open.delete(a.id) : open.add(a.id);
+        render();
+      },
+      'chip',
+    );
+    more.setAttribute('aria-expanded', open.has(a.id));
+    acts.append(more);
+  }
+  acts.append(linkButton('Open the app', a.origin, 'chip', true));
+  line.append(h, go, mid, el('span'), strip, acts);
   row.append(line);
   if (a.busy) row.append(live(a));
   else if (open.has(a.id)) row.append(more(a));
-  if (!a.busy && n)
-    line.append(
-      button(
-        open.has(a.id) ? 'Less' : 'What he found',
-        () => {
-          touched = true;
-          open.has(a.id) ? open.delete(a.id) : open.add(a.id);
-          render();
-        },
-        'quiet',
-      ),
-    );
   return row;
 }
 function more(a) {
@@ -344,10 +311,14 @@ function more(a) {
     li.append(el('b', SAID[kind] ?? same[0].body), el('p', same.find(f => f.fix)?.fix ?? ''));
     if (me.you === 'owner')
       li.append(
-        button("That's on purpose", async () => {
-          for (const f of same) await api(`/apps/${a.id}/allow`, { shape: f.shape });
-          refresh();
-        }),
+        button(
+          "That's on purpose",
+          async () => {
+            for (const f of same) await api(`/apps/${a.id}/allow`, { shape: f.shape });
+            refresh();
+          },
+          'chip',
+        ),
       );
     list.append(li);
   }
@@ -361,15 +332,7 @@ function more(a) {
       ),
     );
   side.append(list);
-  if (a.issueOpen) {
-    const p = el('p'),
-      l = el('a', `issue #${a.issue.split('/').pop()}`);
-    l.href = a.issue;
-    l.target = '_blank';
-    l.rel = 'noopener';
-    p.append('He opened ', l, " and he'll close it himself.");
-    side.append(p);
-  }
+  if (a.issueOpen) side.append(linkButton(`Issue #${a.issue.split('/').pop()} on GitHub`, a.issue, 'chip', true));
   if (a.stack) side.append(el('p', `Built with ${a.stack}, so that's what the fix is for.`));
   if (me.you === 'owner' && a.allowed.length)
     side.append(
@@ -379,7 +342,7 @@ function more(a) {
           for (const s of a.allowed) await api(`/apps/${a.id}/allow`, { shape: s, on: false });
           refresh();
         },
-        'quiet',
+        'chip',
       ),
     );
   const asks = a.nights
@@ -412,7 +375,7 @@ function more(a) {
   if (n?.verdict === 'leaked' && a.last) {
     box.classList.add('solo');
     proof(a.last).then(p => {
-      if (p) {
+      if (p?.box) {
         box.classList.remove('solo');
         box.prepend(picture(p));
       }
@@ -448,7 +411,7 @@ function deploys(a) {
           e.target.dataset.sure = 1;
           e.target.textContent = 'Really? He forgets its notebook. Press again.';
         },
-        'quiet',
+        'chip',
       ),
     );
   return d;
@@ -611,6 +574,7 @@ function render() {
     const worst = me.apps.find(a => a.nights[0]?.verdict === 'leaked');
     if (worst) open = new Set([worst.id]);
   }
+  if (!$('apps').querySelector('.legend')) $('list').before(legend());
   $('list').replaceChildren(...me.apps.map(appRow));
   $('post').textContent = me.can.mail
     ? "If your app emails a code or a link when people sign up, that's fine. He and Alice bring their own inboxes and throw them away after."
@@ -633,7 +597,7 @@ function render() {
               await api('/told', { forget: t.body });
               refresh();
             },
-            'quiet',
+            'chip',
           ),
         );
         return li;
@@ -747,8 +711,15 @@ if (ticket) {
     turned = e.message;
   });
 }
+// The front page's "What he found" lands on that app, already open.
+const see = /^#see-([\w-]{36})$/.exec(location.hash)?.[1];
+if (see) {
+  open = new Set([see]);
+  touched = true;
+}
 act('idle', '');
 await refresh();
+if (see) document.querySelector(`[data-app="${see}"]`)?.scrollIntoView({ block: 'start' });
 if (me) {
   talk = [...me.talk];
   for (const m of talk.slice(-12)) speak(m.from === 'bob' ? 'bob' : 'you', m.text);

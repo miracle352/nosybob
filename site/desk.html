@@ -12,7 +12,7 @@
   <form id="ask"><label class="hush" for="say">Say something to Bob</label><input id="say" autocomplete="off" maxlength="600" placeholder="Ask him, or send him somewhere"><button>Say it</button></form>
 </section>
 <main id="paper">
-  <aside id="guest" hidden><p>You're a guest at this desk. Talk to Bob, and send him to any of his four practice apps. They're real apps on Fly, and we left holes in three of them.</p><a href="/#yours">Get your own Bob</a></aside>
+  <aside id="guest" hidden><p>You're a guest at this desk. Talk to Bob, and send him to any of his four practice apps. They're real apps on Fly, and we left holes in three of them.</p><a class="chip dark" href="/#yours">Get your own Bob</a></aside>
   <article id="note"><h1></h1><p id="words"></p><div class="row"><button type="button" id="read" hidden>Read it to me</button><button type="button" id="round" hidden>Do the rounds now</button><span id="when"></span></div></article>
   <section id="apps"><h2></h2><div id="list"></div></section>
   <section id="add"><h2>Give him an app</h2>
@@ -21,7 +21,7 @@
       <li><p class="q">Show him it's yours</p><p>Serve this, and nothing else, at <b>/.well-known/nosybob.txt</b>. Delete the file any time and he stops coming.</p><p class="code"><output id="code"></output><button type="button" id="copy">Copy</button></p></li>
       <li><label for="repo">Where should he report?</label><p>A GitHub repo for his issues. Leave it empty and he'll only tell you here.</p><input id="repo" placeholder="you/your-app" pattern="[\w.\-]+/[\w.\-]+" autocomplete="off"><p class="fine">If that repo is public, everybody can read what he found. Use a private one.</p></li>
     </ol><p id="post"></p><button class="big">Let him in</button><p id="said" aria-live="polite"></p></form>
-    <p id="notyours" hidden>This desk isn't yours, so he can't take on an app for good. You can still <a href="/#send">send him to your app once</a>, or <a href="/#yours">get your own Bob</a>.</p>
+    <div id="notyours" hidden><p>This desk isn't yours, so he can't take on an app for good. He can still visit yours once, so you can see what he does.</p><div class="row"><a class="chip dark" href="/#send">Send him to your app once</a><a class="chip" href="/#yours">Get your own Bob</a></div></div>
   </section>
   <section id="memory"><h2>What he remembers</h2><p>Every visit, every fix and every button he had to work out. He looks things up twice, by the exact words and by what they mean, and Pinecone merges the two.</p>
     <form id="find"><label class="hush" for="q">Search his memory</label><input id="q" placeholder="odd buttons" maxlength="200" autocomplete="off"><button>Look it up</button></form><ul id="hits"></ul></section>
