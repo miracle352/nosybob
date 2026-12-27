@@ -4,7 +4,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='13' r='10' fill='%23f1eee6' stroke='%23121110' stroke-width='3'/%3E%3Cpath d='M20 20l9 9' stroke='%23121110' stroke-width='5'/%3E%3C/svg%3E">
 <link rel="preload" href="/site/federo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site/site.css"></head>
 <body>
-<header><b>Nosy Bob</b><nav><a href="#found">What he found</a><a href="#how">How it works</a></nav></header>
+<header><b>Nosy Bob</b><nav><a href="#found">What he found</a><a href="#nights">His notebook</a><a href="#how">How it works</a></nav></header>
 <main>
 <section id="show">
   <h1 id="card" aria-live="polite">Your app works. For you.</h1>
@@ -18,6 +18,7 @@
   <div id="own" hidden><p>First show us it's yours. Put this code, and nothing else, in a file at <b>/.well-known/nosybob.txt</b> on your app.</p><p><output id="code"></output> <button type="button" id="copy" class="plain">Copy code</button></p><button type="button" id="sure">It's there. Send Bob</button><p class="quiet">Only use this on an app you own. Bob makes two throwaway accounts and saves two notes. He never deletes, pays for or invites anything. Pictures of your app are deleted after a day.</p></div>
 </section>
 <section id="found" hidden><h2>What he found</h2><p id="meta"></p><div id="fix"></div><ul id="all"></ul><p class="quiet">No AI decides this. Alice hides a random word in her note, and code checks whether that word reached Bob. If what she saved is meant to be public, there's nothing to fix.</p></section>
+<section id="nights" hidden><h2>He comes back every night</h2><p id="who"></p><ul id="book"></ul><p id="issue" hidden></p><p id="stay" hidden><button type="button" id="come">Let Bob visit my app every night</button></p><p class="quiet">He only speaks up when something changes. A night where he got lost never counts as a pass. To stop him, delete the code from your app.</p></section>
 <section id="how"><h2>Everyone tests their app alone</h2><div id="three">
 <div><h3>Two strangers</h3><p>Alice and Bob each get their own Fly Sprite with a real browser. Nobody tells them how your app works. They find the sign-up button like people do.</p></div>
 <div><h3>One secret</h3><p>Alice saves a private note. Bob, signed in as himself, tries her link, her id and every request her page made. Then someone with no account tries too.</p></div>

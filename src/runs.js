@@ -8,14 +8,15 @@ export class Runs {
     this.tidy();
   }
   save(r) { const f = join(this.dir, `${r.id}.json`); writeFileSync(f + '.tmp', JSON.stringify(r)); renameSync(f + '.tmp', f); }
-  today = () => [...this.all.values()].filter(r => r.at.startsWith(day())).length;
-  add({ origin, code, practice, who }) {
+  today = () => [...this.all.values()].filter(r => !r.night && r.at.startsWith(day())).length;
+  add({ origin, code, practice, who, night }) {
     if (this.day !== day()) { this.day = day(); this.used.clear(); }
+    if (!night) {
     if (this.waiting.length >= this.line) throw Object.assign(new Error('The queue is full. Try again in a few minutes.'), { status: 429 });
     if (this.today() >= this.perDay) throw Object.assign(new Error('That is all the live runs for today. You can still watch a saved one.'), { status: 429 });
     if ((this.used.get(who) ?? 0) >= this.perPerson) throw Object.assign(new Error(`You have used your ${this.perPerson} live runs for today.`), { status: 429 });
-    this.used.set(who, (this.used.get(who) ?? 0) + 1);
-    const r = { id: randomUUID(), at: new Date().toISOString(), origin, practice: !!practice, state: 'waiting', events: [], results: [] };
+    this.used.set(who, (this.used.get(who) ?? 0) + 1); }
+    const r = { id: randomUUID(), at: new Date().toISOString(), origin, practice: !!practice, ...(night && { night }), state: 'waiting', events: [], results: [] };
     this.all.set(r.id, r); this.save(r); this.waiting.push({ r, code }); this.next(); return r;
   }
   shot(id, n) { const f = join(this.dir, id, `${n}.jpg`); return this.all.has(id) && /^\d{1,3}$/.test(n) && existsSync(f) ? readFileSync(f) : null; }
@@ -29,6 +30,7 @@ export class Runs {
     catch (e) { console.error(r.id, e.message); r.state = 'stopped'; this.tell(r, { type: 'end', verdict: 'unfinished', why: /owner code/.test(e.message) ? 'We could not find your code on that app.' : 'Something broke on our side.' }); }
     this.save(r); this.watchers.delete(r.id); this.now = null; this.next();
   }
+  late(r, e) { r.events.push({ t: r.events.at(-1)?.t ?? 0, ...e }); this.save(r); }   // something that happened after the run ended
   watch(id, fn) { const r = this.all.get(id); if (!r) return null; r.events.forEach(fn); if (['done', 'stopped'].includes(r.state)) return () => {}; const s = this.watchers.get(id) ?? new Set(); this.watchers.set(id, s.add(fn)); return () => s.delete(fn); }
   best = () => [...this.all.values()].filter(r => r.practice && r.state === 'done' && verdict(r.results) === 'leaked').sort((a, b) => !!b.shots - !!a.shots || b.at.localeCompare(a.at))[0];
 }
