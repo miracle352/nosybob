@@ -2,9 +2,11 @@ import { Person2 } from './wander.js'; import { owns } from './run.js'; import {
 const path = u => { const x = new URL(u); return x.pathname + x.search + (x.hash.length > 1 ? x.hash : ''); };
 export async function explore({ origin, code, send, brain, tell = () => {} }) {
   if (!await owns(origin, code)) throw new Error('owner code not found on this app');
+  // Pictures are extras: if one fails, the run carries on.
+  const secret = makeSecret('alice'), own = makeSecret('bob'), move = send, snap = async who => { try { const { jpg, ...x } = await move({ who, op: 'shot', word: secret }); tell({ type: 'shot', who, ...x, jpg }); } catch {} };
+  send = async c => { if (c.op === 'click') await snap(c.who); const r = await move(c); if (['open', 'click', 'reload'].includes(c.op)) await snap(c.who); return r; };
   const results = [], add = (check, verdict, why, proof) => { const r = { check, verdict, why, ...(proof && { proof }) }; results.push(r); tell({ type: 'result', ...r }); };
   const alice = new Person2('Alice', 'alice', send, brain, tell), bob = new Person2('Bob', 'bob', send, brain, tell), out = () => ({ origin, results, steps: { alice: alice.steps, bob: bob.steps }, asked: alice.asked + bob.asked });
-  const secret = makeSecret('alice'), own = makeSecret('bob');
   for (const [p, w] of [[alice, secret], [bob, own]]) try {
     if (!await p.join({ email: `${makeSecret(p.name.toLowerCase())}@example.com`, password: makeSecret('Pw1!') })) { add(`${p.name} signs up`, 'unfinished', 'could not find a way to make an account'); return out(); }
     if (!await p.write(w)) { add(`${p.name} saves a note`, 'unfinished', 'could not save something and read it back'); return out(); }

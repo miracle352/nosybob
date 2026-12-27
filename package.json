@@ -6,14 +6,9 @@
   },
   "scripts": {
     "test": "node --test test/*.test.js",
-    "demo": "node demo/run.js",
-    "build": "esbuild site/src/app.js --bundle --minify --format=esm --outfile=site/dist/app.js"
+    "demo": "node demo/run.js"
   },
   "dependencies": {
     "playwright-core": "^1.66.1"
-  },
-  "devDependencies": {
-    "esbuild": "^0.28.2",
-    "three": "^0.188.0"
   }
 }

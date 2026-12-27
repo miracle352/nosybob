@@ -6,7 +6,7 @@ export class Eyes {
   async person(who) {
     if (this.people.has(who)) return this.people.get(who);
     this.browser ??= await chromium.launch({ handleSIGTERM: false, executablePath: this.chrome || undefined, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
-    const context = await this.browser.newContext(), page = await context.newPage(), p = { context, page, calls: [], pending: new Set() };
+    const context = await this.browser.newContext({ viewport: { width: 800, height: 600 } }), page = await context.newPage(), p = { context, page, calls: [], pending: new Set() };
     page.setDefaultTimeout(8000); page.on('dialog', d => d.accept().catch(() => {}));
     context.on('response', res => { const t = (async () => {
       const q = res.request(); if (!['xhr', 'fetch', 'document'].includes(q.resourceType())) return;
@@ -26,6 +26,16 @@ export class Eyes {
     if (op === 'reload') { await p.page.reload({ waitUntil: 'domcontentloaded' }); await this.settle(p); return this.look(p); }
     // Where has this word shown up for this person? Only what the app sent, not what they typed.
     if (op === 'where') return { shown: (await this.text(p)).includes(word), url: p.page.url(), calls: p.calls.filter(c => c.body.includes(word)).map(({ method, url, data, status, kind }) => ({ method, url, data, status, kind, sent: (data ?? '').includes(word) || url.includes(word) })) };
+    // A small picture of what this person is looking at, and where the word is on it.
+    if (op === 'shot') {
+      const box = word ? await p.page.evaluate(w => {
+        const hit = b => { const r = 6; return { x: b.x - r, y: b.y - r, w: b.width + 2 * r, h: b.height + 2 * r }; };
+        for (const e of document.querySelectorAll('input:not([type=password]),textarea')) if (e.value.includes(w)) { e.scrollIntoView({ block: 'nearest' }); return hit(e.getBoundingClientRect()); }
+        const t = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT); let last; while (t.nextNode()) if (t.currentNode.data.includes(w)) last = t.currentNode;
+        if (!last) return null; last.parentElement.scrollIntoView({ block: 'nearest' }); const r = document.createRange(); r.selectNodeContents(last); return hit(r.getBoundingClientRect());
+      }, word).catch(() => null) : null;
+      return { url: p.page.url(), box, jpg: (await p.page.screenshot({ type: 'jpeg', quality: 62, timeout: 6000 })).toString('base64') };
+    }
     // Make someone else's request again, but signed in as this person.
     if (op === 'again') {
       const u = new URL(call.url), mine = p.calls.findLast(c => new URL(c.url).origin === u.origin && c.headers.authorization) ?? p.calls.findLast(c => new URL(c.url).origin === u.origin);

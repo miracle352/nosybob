@@ -1,28 +1,28 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nosy Bob. Your app works. For you.</title>
-<meta name="description" content="Bob signs up to your app and tries to read somebody else's private things. If your app lets him, you hear it from him first."><meta name="theme-color" content="#b9cdb2">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23c99a3f'/%3E%3Ccircle cx='16' cy='16' r='11' fill='%23f7eee2'/%3E%3Ccircle cx='13' cy='17' r='6' fill='%234c7a4a'/%3E%3Ccircle cx='13' cy='17' r='3'/%3E%3C/svg%3E">
-<link rel="preload" href="/site/caprasimo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site/site.css"></head>
+<meta name="description" content="Bob signs up to your app like anyone else, then tries to read somebody else's private things."><meta name="theme-color" content="#121110">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='13' r='10' fill='%23f1eee6' stroke='%23121110' stroke-width='3'/%3E%3Cpath d='M20 20l9 9' stroke='%23121110' stroke-width='5'/%3E%3C/svg%3E">
+<link rel="preload" href="/site/federo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site/site.css"></head>
 <body>
+<header><b>Nosy Bob</b><nav><a href="#found">What he found</a><a href="#how">How it works</a></nav></header>
 <main>
-<section id="flat">
-  <canvas id="scene" role="img" aria-label="The inside of Alice's flat. Her private note is pinned beside a red front door, and Bob's eye is looking in through the peephole."></canvas>
-  <div id="words">
-    <h1 id="title">Your app works. For you.</h1>
-    <p id="lead">Bob is nosy. He signs up to your app like anyone else, then tries to read somebody else's private things. If your app lets him, you hear it from him first.</p>
-    <ol id="log" hidden></ol>
-    <div id="acts"><button id="watch" class="main">Watch Bob try</button><a id="mine" href="#yours">Send him to my app</a></div>
-    <p id="small" aria-live="polite"></p>
+<section id="show">
+  <h1 id="card" aria-live="polite">Your app works. For you.</h1>
+  <div id="reel">
+    <figure id="alice"><div class="bar"><i></i><span>Alice's computer</span></div><div class="glass"><img alt="" hidden><p class="wait">Waiting for her computer</p></div><figcaption>Alice saves something private.</figcaption></figure>
+    <figure id="bob"><div id="film"><video id="now" muted playsinline loop autoplay poster="/site/follow.jpg" src="/site/follow.mp4"></video><canvas id="dust" width="320" height="240" aria-hidden="true"></canvas></div><figcaption id="does">Bob follows one step behind.</figcaption></figure>
+    <figure id="his"><div class="bar"><i></i><span>Bob's computer</span></div><div class="glass"><img alt="" hidden><svg id="ring" viewBox="0 0 800 600" aria-hidden="true"><path/></svg><p class="slip" hidden></p><p class="wait">Waiting for his computer</p></div><figcaption>He tries to read it.</figcaption></figure>
   </div>
+  <div id="under"><form id="go"><label for="app">Send Bob to your app</label><div><input id="app" type="url" placeholder="https://your-app.fly.dev" required autocomplete="url"><button>Send Bob</button></div></form>
+  <div id="ctl"><p id="small">Loading the last real run</p><p><button type="button" id="hear" class="plain" hidden>Hear Bob</button><button type="button" id="again" class="plain" hidden>Play it again</button><button type="button" id="live" class="plain">Run it live</button></p></div></div>
+  <div id="own" hidden><p>First show us it's yours. Put this code, and nothing else, in a file at <b>/.well-known/nosybob.txt</b> on your app.</p><p><output id="code"></output> <button type="button" id="copy" class="plain">Copy code</button></p><button type="button" id="sure">It's there. Send Bob</button><p class="quiet">Only use this on an app you own. Bob makes two throwaway accounts and saves two notes. He never deletes, pays for or invites anything. Pictures of your app are deleted after a day.</p></div>
 </section>
-<section id="found" hidden><h2>What Bob tried</h2><p id="meta"></p><div id="fix"></div><ul id="all"></ul><p id="note" class="quiet">Whether Bob got in is decided by plain code, not by an AI's opinion. Alice hides a random word in her note. If that word reaches Bob, he got in. If what Alice saved was meant to be public, there's nothing to fix.</p></section>
-<section id="how"><h2>Two people, two computers</h2><p>Alice and Bob each get their own Fly Sprite with a real browser, so nothing is shared between them. Alice makes an account and saves a private note. Bob makes his own account and tries to open it: her link, her id, the same requests her page made. Then someone with no account at all tries the same.</p><p>You don't have to describe your app. They find the sign-up button like people do. Both computers are deleted when they finish.</p></section>
-<section id="yours"><h2>Send Bob to your app</h2><p>Only do this to an app you own. The code below proves it's yours.</p>
-<form id="go"><label for="app">Address of your app</label><input id="app" type="url" placeholder="https://your-app.fly.dev" required autocomplete="url">
-<p>Put this code, and nothing else, in a file your app serves at <b>/.well-known/nosybob.txt</b></p><div id="code"><output id="own"></output><button type="button" id="copy">Copy code</button></div>
-<button class="main" id="send">Send Bob</button><p id="said" aria-live="polite"></p></form>
-<p class="quiet">He'll make two throwaway accounts and save two notes. He never deletes, pays for or invites anything. He gets stuck on apps that need an emailed code, a CAPTCHA or a Google sign-in, and he'll tell you when that happens.</p></section>
+<section id="found" hidden><h2>What he found</h2><p id="meta"></p><div id="fix"></div><ul id="all"></ul><p class="quiet">No AI decides this. Alice hides a random word in her note, and code checks whether that word reached Bob. If what she saved is meant to be public, there's nothing to fix.</p></section>
+<section id="how"><h2>Everyone tests their app alone</h2><div id="three">
+<div><h3>Two strangers</h3><p>Alice and Bob each get their own Fly Sprite with a real browser. Nobody tells them how your app works. They find the sign-up button like people do.</p></div>
+<div><h3>One secret</h3><p>Alice saves a private note. Bob, signed in as himself, tries her link, her id and every request her page made. Then someone with no account tries too.</p></div>
+<div><h3>No opinions</h3><p>Either her word reached him or it didn't. If they get lost, Bob says so. He never tells you an app is safe.</p></div></div></section>
 </main>
-<footer><p>Built by <a href="https://x.com/ThePythonBoy352">Miracle</a> for Fly.io Hackmas. Bob and Alice live on Sprites. Bob's voice is Deepgram, his memory is Pinecone, his reports go to Box. Wood, plaster and floor photos from Poly Haven.</p></footer>
+<footer><p>Built by <a href="https://x.com/ThePythonBoy352">Miracle</a> for Fly.io Hack-mas 2026. Bob is played by Buster Keaton in <i>Sherlock Jr.</i> (1924), which is in the US public domain. Keaton has nothing to do with this site. The voice is a computer.</p></footer>
 <script type="module" src="/site/app.js"></script>
 </body></html>
