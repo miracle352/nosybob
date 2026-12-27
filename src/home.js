@@ -26,6 +26,7 @@ export function home({ runs, regulars, nightKey, voice, practice, owned = owns, 
         return send(202, { id: runs.add({ ...(app ? { origin, code } : practice), practice: !app, who }).id, ahead: runs.waiting.length });
       }
       if (kind === 'nightly' && regulars) { if (!night(q.headers['x-night'])) return send(404, { error: 'Not found' }); if (q.method === 'POST' && !round.busy) { round = { busy: true, last: null }; regulars.round().then(last => { round = { busy: false, last }; }); } return send(200, round); }
+      if (kind === 'ground' && regulars && q.method === 'GET') return send(200, regulars.all.filter(a => a.mine).map(regulars.view));
       if (kind === 'regulars' && regulars) {
         if (q.method === 'GET') { const a = id ? regulars.get(id) : regulars.all.find(a => a.mine); return a ? send(200, regulars.view(a)) : send(404, { error: 'Bob does not visit that app.' }); }
         if (q.method === 'POST' && !id) { if (!/^application\/json/.test(q.headers['content-type'] ?? '')) return send(415, { error: 'Send JSON.' }); let b = ''; for await (const c of q) { b += c; if (b.length > 2000) return send(413, { error: 'Too big' }); } const { app, code } = JSON.parse(b);

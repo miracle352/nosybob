@@ -42,7 +42,7 @@ export class Person2 {
     const text = `private note ${word}`, ways = { note: text }; let v = await this.do('look'), typed = false;
     for (let i = 0; i < 12; i++) {
       const boxes = usable(v).filter(i => i.kind === 'box' && ['long', 'text', undefined].includes(i.type) && !RX.search.test(i.label)), long = boxes.filter(b => b.type === 'long');
-      if (boxes.length && !typed) { for (const b of boxes) await this.do('fill', { n: b.n, value: (long[0] ?? boxes[0]) === b ? text : 'my note' }); typed = true; const b = pick({ items: v.items.filter(i => i.kind === 'button') }, RX.save); if (b) { v = await this.click(b); if (await this.kept(word)) return true; v = await this.do('look'); typed = false; if (this.steps.filter(s => s === `click "${b.label}"`).length < 2) continue; } }
+      if (boxes.length && !typed) { for (const b of boxes) await this.do('fill', { n: b.n, value: (long[0] ?? boxes[0]) === b ? text : 'my note' }); typed = true; const btns = usable(v).filter(i => i.kind === 'button'), b = pick({ items: btns }, RX.save) ?? (btns.length === 1 ? btns[0] : undefined);   /* a form with one button: that's the one */ if (b) { v = await this.click(b); if (await this.kept(word)) return true; v = await this.do('look'); typed = false; if (this.steps.filter(s => s === `click "${b.label}"`).length < 2) continue; } }
       const next = !boxes.length && pick(v, RX.add);
       if (next && this.steps.filter(s => s === `click "${next.label}"`).length < 3) { v = await this.click(next); continue; }
       const a = await this.think('Write a private note and save it', v, ways); if (!a) return false;
