@@ -17,7 +17,7 @@ export class Regulars {
       if (!await this.owns(a.origin, a.code)) { if (++a.gone >= 2) this.all = this.all.filter(x => x !== a); this.save(); out.push({ origin: a.origin, news: 'the code is gone from the app' }); continue; }   // taking the file down is how an owner stops him
       a.gone = 0; const r = this.runs.add({ origin: a.origin, code: a.code, practice: a.mine, night: true });
       await new Promise(done => { this.runs.watch(r.id, e => e.type === 'end' && done()); });
-      const now = { run: r.id, at: r.at, verdict: verdict(r.results), leaks: leaks(r.results), asked: r.events.filter(e => e.type === 'think').length }, before = a.nights.findLast(n => n.verdict !== 'unfinished'); now.news = compare(before, now); a.nights.push(now); a.nights = a.nights.slice(-90); this.save();
+      const now = { run: r.id, at: r.at, verdict: verdict(r.results), leaks: leaks(r.results), asked: r.events.filter(e => e.type === 'think').length, ...(verdict(r.results) === 'unfinished' && { why: r.events.findLast(e => e.type === 'end')?.why ?? r.results.find(x => x.verdict === 'unfinished')?.why }) }, before = a.nights.findLast(n => n.verdict !== 'unfinished'); now.news = compare(before, now); a.nights.push(now); a.nights = a.nights.slice(-90); this.save();
       if (a.mine && this.report) try { a.issue = await this.report(a, now, r) ?? null; this.save(); } catch (e) { console.error('GitHub:', e.message); }
       out.push({ origin: a.origin, verdict: now.verdict, news: now.news, issue: a.issue?.url });
     } catch (e) { console.error(a.origin, e.message); out.push({ origin: a.origin, news: e.message }); }

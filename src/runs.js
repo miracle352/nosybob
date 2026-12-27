@@ -27,7 +27,7 @@ export class Runs {
     if (this.now || !this.waiting.length) return;
     this.tidy(); const { r, code } = this.waiting.shift(); this.now = r; r.state = 'running'; r.began = Date.now(); this.tell(r, { type: 'start' });
     try { await this.start({ origin: r.origin, code, tell: e => this.tell(r, e) }); await this.after?.(r, e => this.tell(r, e)).catch(e => console.error(r.id, e.message)); r.state = 'done'; this.tell(r, { type: 'end', verdict: verdict(r.results) }); }
-    catch (e) { console.error(r.id, e.message); r.state = 'stopped'; this.tell(r, { type: 'end', verdict: 'unfinished', why: /owner code/.test(e.message) ? 'We could not find your code on that app.' : 'Something broke on our side.' }); }
+    catch (e) { console.error(r.id, e.message); r.state = 'stopped'; this.tell(r, { type: 'end', verdict: 'unfinished', why: /owner code/.test(e.message) ? 'We could not find your code on that app.' : e.status === 402 ? 'Fly had no free computer for Bob. Try again in a few minutes.' : 'Something broke on our side.' }); }
     this.save(r); this.watchers.delete(r.id); this.now = null; this.next();
   }
   late(r, e) { r.events.push({ t: r.events.at(-1)?.t ?? 0, ...e }); this.save(r); }   // something that happened after the run ended

@@ -4,17 +4,22 @@ const HANDS = '/home/sprite/.nosybob/hands.mjs';
 const pair = () => { const tag = randomBytes(4).toString('hex'); return { alice: `nb-alice-${tag}`, bob: `nb-bob-${tag}` }; };
 /* Alice gets a new Sprite that can reach the app and nothing else.
    Bob is forked from it before Alice does anything, so the two start out identical. Both are deleted at the end. */
+// Fly takes a moment to really delete a Sprite. On a small plan the last run's pair can still count, so wait for room instead of failing.
+const pause = fly => fly.pause ?? 5000, sleep = ms => new Promise(r => setTimeout(r, ms));
+async function room(fly, ask) { for (let i = 0; ; i++) { try { return await ask(); } catch (e) { if (e.status !== 402 || i >= 24) throw e; await sleep(pause(fly)); } } }
+async function gone(fly, list) { for (let i = 0; i < 24; i++) { const left = await fly.names('nb-').catch(() => []); if (!list.some(n => left.includes(n))) return; await sleep(pause(fly)); } }
 async function twoSprites(fly, origin, prepare, fn) {
   const names = pair(), made = [];
   try {
-    made.push(names.alice); await fly.create(names.alice);
+    await room(fly, () => fly.create(names.alice)); made.push(names.alice);
     await prepare(names.alice);
     await fly.allowOnly(names.alice, new URL(origin).hostname);
     await fly.checkpoint(names.alice, 'before-anything');
-    made.push(names.bob); await fly.fork(names.alice, 'before-anything', names.bob);
+    await room(fly, () => fly.fork(names.alice, 'before-anything', names.bob)); made.push(names.bob);
     return await fn(names);
   } finally {
     for (const n of made.reverse()) await fly.remove(n).catch(e => { if (e.status !== 404) console.error(`Could not delete ${n}. Remove it by hand. ${e.message}`); });
+    await gone(fly, made);   // so the next run finds room
   }
 }
 const file = name => readFileSync(new URL(`./${name}`, import.meta.url));
