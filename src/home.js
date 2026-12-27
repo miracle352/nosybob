@@ -1,6 +1,6 @@
 import http from 'node:http'; import { timingSafeEqual } from 'node:crypto'; import { owns } from './run.js'; import { gzipSync } from 'node:zlib'; import { readFileSync, readdirSync } from 'node:fs'; import { verdict } from './runs.js'; import { line } from './voice.js'; import { safeOrigin } from './safe.js';
 const pub = r => ({ id: r.id, at: r.at, origin: r.origin, practice: r.practice, state: r.state, verdict: verdict(r.results), results: r.results });
-const SITE = new URL('../site/', import.meta.url), KIND = { js: 'text/javascript', css: 'text/css', jpg: 'image/jpeg', mp4: 'video/mp4', woff2: 'font/woff2' };
+const SITE = new URL('../site/', import.meta.url), KIND = { svg: 'image/svg+xml', png: 'image/png', js: 'text/javascript', css: 'text/css', jpg: 'image/jpeg', mp4: 'video/mp4', woff2: 'font/woff2' };
 // Only files that are really in site/files can be asked for, so there is no path to climb out of.
 const files = new Map(readdirSync(new URL('files/', SITE)).map(f => ['/site/' + f, [readFileSync(new URL('files/' + f, SITE)), KIND[f.split('.').pop()]]])), index = readFileSync(new URL('index.html', SITE), 'utf8');
 const packed = new Map([...files].filter(([, [, t]]) => t.startsWith('text/')).map(([k, [b]]) => [k, gzipSync(b)]));
@@ -23,6 +23,7 @@ export function home({ runs, regulars, nightKey, voice, practice, owned = owns, 
         if (!runs.start) return send(503, { error: 'Live runs are off right now.' });
         if (app && !(typeof app === 'string' && typeof code === 'string' && /^[\w-]{12,80}$/.test(code))) return send(400, { error: 'Give the address of your app and the code you put on it.' });
         let origin; if (app) try { origin = await check(app); } catch (e) { return send(400, { error: e.message }); }
+        if (app && !await owned(origin, code)) return send(403, { error: "Bob couldn't find your code at /.well-known/nosybob.txt on that app. Put it there, deploy, and try again." });
         return send(202, { id: runs.add({ ...(app ? { origin, code } : practice), practice: !app, who }).id, ahead: runs.waiting.length });
       }
       if (kind === 'nightly' && regulars) { if (!night(q.headers['x-night'])) return send(404, { error: 'Not found' }); if (q.method === 'POST' && !round.busy) { round = { busy: true, last: null }; regulars.round().then(last => { round = { busy: false, last }; }); } return send(200, round); }

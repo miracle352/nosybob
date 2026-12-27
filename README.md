@@ -14,9 +14,13 @@ When an app starts leaking, Bob opens a GitHub issue. He stays quiet while nothi
 
 ## What it looks like
 
-Open the site and it plays the last real run. On the left is what Alice's browser saw, on the right is what Bob's saw, and Bob's screen gets Alice's note circled in red when he finds it. In the middle, Bob is played by Buster Keaton in *Sherlock Jr.* (1924), a film about a very bad detective.
+The site makes you Bob. Your cursor is his magnifying glass, and the first thing you find under it is Alice's private diary. Then it shows you how he does it, which is usually by changing one number in the address.
 
-Below that are his rounds. Every night Fly wakes the Sprite and Bob visits four apps I made for him to practise on. Nobody told him how any of them work:
+After that you can watch the last real run. On the left is what Alice's browser saw, on the right is what Bob's saw, and you can drag the bar to any moment of it. Her note gets circled on his screen when he finds it.
+
+Bob is played by Buster Keaton in *Sherlock Jr.* (1924), a film about a very bad detective. The footage is real and nothing in it is generated. A small shader (`site/files/film.js`) prints it as fingerprint ridges in the browser, frame by frame. There are no libraries on the page.
+
+Further down are his rounds. Every night Fly wakes the Sprite and Bob visits four apps I made for him to practise on. Nobody told him how any of them work:
 
 | App | Built how | What Bob should find |
 |---|---|---|
@@ -62,7 +66,7 @@ You need Node 22+, the `fly` command logged in, and a Sprite called `nosybob-hom
 node up.js          # put everything online and run Bob once
 node up.js fixed    # close the hole in the practice diary, watch him close his issue
 node up.js leaky    # open it again
-npm test            # 51 tests, including real browser runs against the practice apps
+npm test            # 52 tests, including real browser runs against the practice apps
 ```
 
 `up.js` makes a Sprites token that only works on Sprites whose names start with `nb-`, so the site can make and delete Alice and Bob but can't touch anything else.

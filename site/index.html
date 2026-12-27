@@ -1,30 +1,69 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nosy Bob. Your app works. For you.</title>
-<meta name="description" content="Bob signs up to your app like anyone else, then tries to read somebody else's private things."><meta name="theme-color" content="#121110">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='13' cy='13' r='10' fill='%23f1eee6' stroke='%23121110' stroke-width='3'/%3E%3Cpath d='M20 20l9 9' stroke='%23121110' stroke-width='5'/%3E%3C/svg%3E">
-<link rel="preload" href="/site/federo.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site/site.css"></head>
+<meta name="description" content="Bob signs up to your app as a second person and tries to read the first person's private stuff. Every night."><meta name="theme-color" content="#000000">
+<meta property="og:type" content="website"><meta property="og:url" content="https://nosybob-home-b6vy6.sprites.app/"><meta property="og:title" content="Your app works. For you."><meta property="og:description" content="Bob signs up to your app as a second person and tries to read the first person's private stuff. Every night."><meta property="og:image" content="https://nosybob-home-b6vy6.sprites.app/site/card.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" id="icon" href="/site/icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="/site/icon.png">
+<link rel="preload" href="/site/anybody.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site/site.css"></head>
 <body>
-<header><b>Nosy Bob</b><nav><a href="#found">What he found</a><a href="#rounds">His rounds</a><a href="#how">How it works</a></nav></header>
+<a class="skip" href="#run">Skip to a real run</a>
+<header><a href="#top" aria-label="Nosy Bob"><svg class="word small" viewBox="130 -1575 15110 2060" aria-hidden="true"><path d="M136 0H694V-992L576 -1172H136ZM1360 0H1920V-577Q1920 -901 1739 -1042Q1558 -1183 1256 -1183Q862 -1183 628 -956Q394 -728 394 -605L664 -441Q664 -597 788 -709Q912 -821 1072 -821Q1214 -821 1287 -755Q1360 -689 1360 -535Z"/><g class="eye"><ellipse cx="3158" cy="-590" rx="986" ry="598"/><circle class="pupil" cx="3158" cy="-590" r="335"/></g><path d="M5336 8Q5726 8 5976 -81Q6226 -170 6226 -395Q6226 -596 5994 -664Q5761 -731 5436 -749Q5226 -764 5062 -774Q4898 -784 4898 -812Q4898 -838 4978 -849Q5058 -860 5216 -860Q5392 -860 5542 -821Q5692 -782 5746 -754L6180 -1044Q6070 -1097 5806 -1142Q5542 -1186 5228 -1186Q4890 -1186 4626 -1097Q4362 -1008 4362 -815Q4362 -615 4580 -524Q4798 -432 5118 -414Q5339 -399 5514 -397Q5688 -395 5688 -368Q5688 -340 5590 -329Q5492 -318 5352 -318Q5142 -318 4987 -357Q4832 -396 4778 -427L4344 -133Q4466 -83 4749 -38Q5032 8 5336 8Z"/><path d="M6883 0H7675L8214 -1172H7627L7281 -308H7277L6931 -1172H6346ZM6515 478Q6995 478 7264 385Q7533 292 7675 0L7149 -2Q7100 97 6968 114Q6835 131 6515 130Z"/><path d="M9060 0H9600L9620 -156V-1570H9060ZM10204 9Q10528 9 10750 -136Q10972 -280 10972 -590Q10972 -900 10750 -1042Q10528 -1183 10204 -1183Q9866 -1183 9626 -1059Q9386 -935 9386 -871L9618 -631Q9618 -691 9748 -756Q9878 -821 10034 -821Q10210 -821 10306 -757Q10402 -693 10402 -586Q10402 -480 10306 -416Q10210 -352 10034 -352Q9878 -352 9748 -418Q9618 -484 9618 -544L9386 -302Q9386 -238 9626 -114Q9866 9 10204 9Z"/><g class="eye"><ellipse cx="12120" cy="-590" rx="986" ry="598"/><circle class="pupil" cx="12120" cy="-590" r="335"/></g><path d="M13322 0H13862L13882 -156V-1570H13322ZM14466 9Q14790 9 15012 -136Q15234 -280 15234 -590Q15234 -900 15012 -1042Q14790 -1183 14466 -1183Q14128 -1183 13888 -1059Q13648 -935 13648 -871L13880 -631Q13880 -691 14010 -756Q14140 -821 14296 -821Q14472 -821 14568 -757Q14664 -693 14664 -586Q14664 -480 14568 -416Q14472 -352 14296 -352Q14140 -352 14010 -418Q13880 -484 13880 -544L13648 -302Q13648 -238 13888 -114Q14128 9 14466 9Z"/></svg></a><nav aria-label="Main"><a href="#run">Watch a run</a><a href="#rounds">His rounds</a><a class="go" href="#send">Send Bob</a></nav></header>
+<div id="glass" aria-hidden="true"><svg viewBox="-120 -120 320 320"><path d="M80 80L172 172"/><circle r="104"/></svg></div>
 <main>
-<section id="show">
-  <h1 id="card" aria-live="polite">Your app works. For you.</h1>
-  <div id="reel">
-    <figure id="alice"><div class="bar"><i></i><span>Alice's computer</span></div><div class="glass"><img alt="" hidden><p class="wait">Waiting for her computer</p></div><figcaption>Alice saves something private.</figcaption></figure>
-    <figure id="bob"><div id="film"><video id="now" muted playsinline loop autoplay poster="/site/follow.jpg" src="/site/follow.mp4"></video><canvas id="dust" width="320" height="240" aria-hidden="true"></canvas></div><figcaption id="does">Bob follows one step behind.</figcaption></figure>
-    <figure id="his"><div class="bar"><i></i><span>Bob's computer</span></div><div class="glass"><img alt="" hidden><svg id="ring" viewBox="0 0 800 600" aria-hidden="true"><path/></svg><p class="slip" hidden></p><p class="wait">Waiting for his computer</p></div><figcaption>He tries to read it.</figcaption></figure>
-  </div>
-  <div id="under"><form id="go"><label for="app">Send Bob to your app</label><div><input id="app" type="url" placeholder="https://your-app.fly.dev" required autocomplete="url"><button>Send Bob</button></div></form>
-  <div id="ctl"><p id="small">Loading the last real run</p><p><button type="button" id="hear" class="plain" hidden>Hear Bob</button><button type="button" id="again" class="plain" hidden>Play it again</button><button type="button" id="live" class="plain">Run it live</button></p></div></div>
-  <div id="own" hidden><p>First show us it's yours. Put this code, and nothing else, in a file at <b>/.well-known/nosybob.txt</b> on your app.</p><p><output id="code"></output> <button type="button" id="copy" class="plain">Copy code</button></p><button type="button" id="sure">It's there. Send Bob</button><p class="quiet">Only use this on an app you own. Bob makes two throwaway accounts and saves two notes. He never deletes, pays for or invites anything. Pictures of your app are deleted after a day.</p></div>
+<section id="top" data-lens>
+  <canvas class="film" aria-hidden="true"></canvas>
+  <h1 class="fit" data-wide="Your app works.|For you." data-narrow="Your app|works.|For you.">Your app works. For you.</h1>
+  <div class="foot"><p>Bob signs up to your app as a second person and tries to read the first person's private stuff. He comes back every night, and opens a GitHub issue if he gets in.</p><div class="acts"><a class="btn" href="#send">Send Bob to your app</a><a href="#run">Watch him get in</a></div></div>
 </section>
-<section id="found" hidden><h2>What he found</h2><p id="meta"></p><div id="fix"></div><ul id="all"></ul><p class="quiet">No AI decides this. Alice hides a random word in her note, and code checks whether that word reached Bob. If what she saved is meant to be public, there's nothing to fix.</p></section>
-<section id="rounds" hidden><h2>His rounds</h2><p>Every night Fly wakes Bob up and he visits four apps we made for him to practise on. Nobody told him how any of them work. Two have a hole in them, one is built properly, and one has buttons so oddly named that he has to ask his AI for directions.</p><div id="beat"></div></section>
-<section id="nights" hidden><h2>He comes back every night</h2><p id="who"></p><ul id="book"></ul><p id="issue" hidden></p><p id="stay" hidden><button type="button" id="come">Let Bob visit my app every night</button></p><p class="quiet">He only speaks up when something changes. A night where he got lost never counts as a pass. To stop him, delete the code from your app.</p></section>
-<section id="how"><h2>Everyone tests their app alone</h2><div id="three">
-<div><h3>Two strangers</h3><p>Alice and Bob each get their own Fly Sprite with a real browser. Nobody tells them how your app works. They find the sign-up button like people do.</p></div>
-<div><h3>One secret</h3><p>Alice saves a private note. Bob, signed in as himself, tries her link, her id and every request her page made. Then someone with no account tries too.</p></div>
-<div><h3>No opinions</h3><p>Either her word reached him or it didn't. If they get lost, Bob says so. He never tells you an app is safe.</p></div></div></section>
+<div id="tape" aria-hidden="true"><div></div></div>
+<section id="peek" data-lens>
+  <div class="split"><h2 class="fit" data-wide="This is private.">This is private.</h2><p class="say" aria-live="polite">Alice wrote it in an app she trusts. Go on, have a look.</p></div>
+  <div id="diary"><p class="shut"></p><p class="seen" aria-hidden="true"></p></div>
+</section>
+<section id="walk"><div class="pin">
+  <canvas class="film" role="img" aria-label="Buster Keaton walks up to a cinema screen, climbs into the picture and knocks on the front door of the house in it."></canvas>
+  <div class="caps"><p>Alice signs up to your app and saves something private.</p><p>Then Bob turns up. Different person, his own account.</p><p>He walks straight into your app and goes looking for her note.</p></div>
+</div></section>
+<section id="number"><div class="pin"><div class="side dark"><h2 class="fit url" data-wide="your-app.com/notes/2" data-narrow="your-app|.com/notes|/2">your-app.com/notes/2</h2><div class="under"><p class="line one">This is Bob's own note. He's logged in as Bob, so far so good.</p><p class="line two">So he changes one number.</p></div></div>
+  <div class="side lit" aria-hidden="true"><h2 class="fit url" data-wide="your-app.com/notes/1" data-narrow="your-app|.com/notes|/1">your-app.com/notes/1</h2><div class="under"><p class="line three">That's Alice's note.</p><p class="why">Your app checked that Bob was logged in. It never checked whose note it was.</p></div></div></div>
+  <p class="hush">Bob changes the 2 at the end of the address to a 1, and Alice's note opens. The app checked that he was logged in. It never checked whose note it was.</p></section>
+<section id="run">
+  <h2 class="fit" data-wide="Now watch him do it." data-narrow="Now watch|him do it.">Now watch him do it.</h2>
+  <p class="lead" id="small">Two real browsers on two separate computers. Loading the last run.</p>
+  <div id="stage">
+    <figure id="alice"><figcaption><b>Alice</b><span></span></figcaption><div class="glass"><img alt="" hidden><p class="wait">Waiting for her computer</p></div></figure>
+    <figure id="his"><figcaption><b>Bob</b><span></span></figcaption><div class="glass"><img alt="" hidden><svg id="ring" viewBox="0 0 800 600" aria-hidden="true"><path/></svg><p class="slip" hidden></p><p class="wait">Waiting for his computer</p></div></figure>
+    <div id="hole"><canvas aria-hidden="true"></canvas></div>
+  </div>
+  <p id="card" aria-live="polite">Getting the film ready.</p>
+  <div id="bar"><div id="ticks" aria-hidden="true"></div><input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Move through the run" disabled></div>
+  <div id="keys"><button type="button" id="play" disabled>Play</button><button type="button" id="hear" disabled>Hear Bob</button><button type="button" id="live">Run it live now</button></div>
+  <div id="found" hidden><h2 id="tally"></h2><p id="meta"></p><ul id="all"></ul><div id="fix"></div><p id="stay" hidden><button type="button" class="btn" id="come">Let Bob visit this app every night</button></p></div>
+</section>
+<section id="rounds" hidden>
+  <h2 class="fit" data-wide="Four strange apps, every night." data-narrow="Four strange|apps, every|night.">Four strange apps, every night.</h2>
+  <p class="lead">Fly wakes Bob up in the middle of the night and drops him into four apps that nobody has explained to him. We left holes in three of them. Vault is built properly, and it's there to prove he doesn't make things up.</p>
+  <div id="beat"></div>
+</section>
+<section id="nights" hidden><h2 class="mid">His notebook</h2><p class="lead" id="who"></p><ul id="book"></ul><p id="issue" hidden></p></section>
+<section id="proof">
+  <h2 class="fit" data-wide="It's a word, not an opinion." data-narrow="It's a word,|not an|opinion.">It's a word, not an opinion.</h2>
+  <div class="cols"><p>Alice hides a random word in her note. If that word turns up in anything your app sends to Bob, he got in. Code checks it, letter by letter. No AI gets a say.</p><p>He only asks an AI when he can't find the button. It sees the labels on the buttons, never the word. And if he gets lost he says so. He'll never tell you your app is safe.</p></div>
+  <div id="match" role="img" aria-label="An example: the word alice-4d8d7d59cbb334a8 is found inside the app's reply to Bob."><p class="need"></p><p class="hay"></p></div>
+</section>
+<section id="kit">
+  <h2 class="fit" data-wide="What he carries.">What he carries.</h2>
+  <ul><li><b>Fly Sprites</b><span>A computer each for Alice and Bob. Bob's is a copy of hers, and both are thrown away after.</span></li><li><b>Pinecone</b><span>His memory. It remembers every kind of leak he's met and finds the fix. It never keeps what a note said.</span></li><li><b>GitHub</b><span>His paperwork. He opens an issue when he gets in, and closes it himself when he can't any more.</span></li><li><b>Box</b><span>His filing cabinet. One plain report for every visit.</span></li><li><b>Deepgram</b><span>His voice.</span></li><li><b>Nous Research</b><span>Who he asks for directions when the buttons have odd names.</span></li></ul>
+</section>
+<section id="send">
+  <canvas class="film" aria-hidden="true"></canvas>
+  <h2 class="fit" data-wide="Send Bob round." data-narrow="Send Bob|round.">Send Bob round.</h2>
+  <div class="box"><form id="go"><label for="app">Address of your app</label><div><input id="app" type="url" placeholder="https://your-app.fly.dev" required autocomplete="url"><button class="btn" type="submit">Next</button></div></form>
+  <div id="own" hidden><p>Show him it's yours. Put this, and nothing else, in a file your app serves at <b>/.well-known/nosybob.txt</b></p><p class="code"><output id="code"></output><button type="button" id="copy">Copy</button></p><button type="button" class="btn" id="sure">It's there. Send Bob</button></div>
+  <p id="said" aria-live="polite"></p>
+  <p class="fine">Only for apps you own. He makes two throwaway accounts and saves two notes. He never deletes, pays for or invites anything. Emailed codes, CAPTCHAs and Google-only sign-in stop him, and he'll say so. Pictures of your app are deleted after a day.</p></div>
+</section>
 </main>
-<footer><p>Built by <a href="https://x.com/ThePythonBoy352">Miracle</a> for Fly.io Hack-mas 2026. Bob is played by Buster Keaton in <i>Sherlock Jr.</i> (1924), which is in the US public domain. Keaton has nothing to do with this site. The voice is a computer.</p></footer>
+<footer><canvas class="film" role="img" aria-label="Buster Keaton stares out of a small window at you. A girl sits beside him with her back turned."></canvas><svg class="word huge" viewBox="130 -1575 15110 2060" role="img" aria-label="Nosy Bob"><path d="M136 0H694V-992L576 -1172H136ZM1360 0H1920V-577Q1920 -901 1739 -1042Q1558 -1183 1256 -1183Q862 -1183 628 -956Q394 -728 394 -605L664 -441Q664 -597 788 -709Q912 -821 1072 -821Q1214 -821 1287 -755Q1360 -689 1360 -535Z"/><g class="eye"><ellipse cx="3158" cy="-590" rx="986" ry="598"/><circle class="pupil" cx="3158" cy="-590" r="335"/></g><path d="M5336 8Q5726 8 5976 -81Q6226 -170 6226 -395Q6226 -596 5994 -664Q5761 -731 5436 -749Q5226 -764 5062 -774Q4898 -784 4898 -812Q4898 -838 4978 -849Q5058 -860 5216 -860Q5392 -860 5542 -821Q5692 -782 5746 -754L6180 -1044Q6070 -1097 5806 -1142Q5542 -1186 5228 -1186Q4890 -1186 4626 -1097Q4362 -1008 4362 -815Q4362 -615 4580 -524Q4798 -432 5118 -414Q5339 -399 5514 -397Q5688 -395 5688 -368Q5688 -340 5590 -329Q5492 -318 5352 -318Q5142 -318 4987 -357Q4832 -396 4778 -427L4344 -133Q4466 -83 4749 -38Q5032 8 5336 8Z"/><path d="M6883 0H7675L8214 -1172H7627L7281 -308H7277L6931 -1172H6346ZM6515 478Q6995 478 7264 385Q7533 292 7675 0L7149 -2Q7100 97 6968 114Q6835 131 6515 130Z"/><path d="M9060 0H9600L9620 -156V-1570H9060ZM10204 9Q10528 9 10750 -136Q10972 -280 10972 -590Q10972 -900 10750 -1042Q10528 -1183 10204 -1183Q9866 -1183 9626 -1059Q9386 -935 9386 -871L9618 -631Q9618 -691 9748 -756Q9878 -821 10034 -821Q10210 -821 10306 -757Q10402 -693 10402 -586Q10402 -480 10306 -416Q10210 -352 10034 -352Q9878 -352 9748 -418Q9618 -484 9618 -544L9386 -302Q9386 -238 9626 -114Q9866 9 10204 9Z"/><g class="eye"><ellipse cx="12120" cy="-590" rx="986" ry="598"/><circle class="pupil" cx="12120" cy="-590" r="335"/></g><path d="M13322 0H13862L13882 -156V-1570H13322ZM14466 9Q14790 9 15012 -136Q15234 -280 15234 -590Q15234 -900 15012 -1042Q14790 -1183 14466 -1183Q14128 -1183 13888 -1059Q13648 -935 13648 -871L13880 -631Q13880 -691 14010 -756Q14140 -821 14296 -821Q14472 -821 14568 -757Q14664 -693 14664 -586Q14664 -480 14568 -416Q14472 -352 14296 -352Q14140 -352 14010 -418Q13880 -484 13880 -544L13648 -302Q13648 -238 13888 -114Q14128 9 14466 9Z"/></svg>
+<div class="end"><p>Built by <a href="https://x.com/ThePythonBoy352">Miracle</a> for Fly.io Hack-mas 2026.</p><p>Bob is played by Buster Keaton in <i>Sherlock Jr.</i> (1924), which is in the US public domain. Keaton has nothing to do with this site, and the voice is a computer.</p></div></footer>
 <script type="module" src="/site/app.js"></script>
 </body></html>
