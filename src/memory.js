@@ -17,10 +17,11 @@ export const plain = s => String(s).toLowerCase().normalize('NFKD').replace(/[^\
 export function describe(result) {
   const out = result.check.startsWith('Someone'), ask = /asks for (GET|POST) (\S+)/.exec(result.check), page = / opens (\S+)/.exec(result.check);
   const to = tidy(ask?.[2] ?? page?.[1] ?? '/'), item = to.includes(':id') || /#./.test(page?.[1] ?? '');
-  const kind = out ? 'door' : item || !ask ? 'link' : 'list';
+  const kind = out ? 'door' : item ? 'link' : 'list';
   const body = out ? "Someone who is logged out, with no account, read another person's private item" + (ask ? ' by asking the server directly.' : ' on a page.')
     : kind === 'link' ? "A signed-in person opened another person's private item " + (ask ? 'by its id.' : 'by its link.')
-    : 'A list sent to a signed-in person included a private item belonging to someone else.';
+    : ask ? 'A list sent to a signed-in person included a private item belonging to someone else.'
+    : 'A page any signed-in person can open showed a private item belonging to someone else.';
   return { shape: `${out ? 'out' : 'in'} ${ask?.[1] ?? 'PAGE'} ${to}`, kind, body };
 }
 

@@ -1,0 +1,183 @@
+// Bob's desk. Left: Bob, on film, and your conversation. Right: his note, your apps, and what he remembers.
+import { View, film } from './film.js';
+import { START, NEWS, next, day, eye, circle } from './story.js';
+
+const $ = id => document.getElementById(id), calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wait = ms => new Promise(r => setTimeout(r, ms));
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+const button = (text, onclick, cls = '') => { const b = el('button', text, cls); b.type = 'button'; b.onclick = onclick; return b; };
+const api = async (path, body) => {
+  const r = await fetch('/api/desk' + path, body && { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error ?? 'That did not work.'); return j;
+};
+const many = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+let me = null, talk = [], open = new Set(), touched = false;
+
+/* Bob on film. What he's doing decides which piece plays. */
+const CLIPS = { idle: ['lens', { x: .5, y: .37, zoom: 1 }], study: ['study', { x: .5, y: .4 }], follow: ['follow', { x: .5, y: .5 }], look: ['look', { x: .5, y: .36 }], soaked: ['soaked', { x: .5, y: .5 }], stuck: ['stuck', { x: .5, y: .42 }] };
+const reels = {}, canvas = $('film').firstElementChild, view = new View(canvas, { per: 5, lo: .06, hi: .74, swirl: .7, fade: [.6, 1.02, -2, -1], most: 1.6e6 }), still = new Image();
+still.src = '/site/lens.jpg'; view.film(still);
+let mood = '', coming = null, clock = 0, last = 0; const L = { x: 0, y: 0, r: 0, over: false };
+function act(to, line) {
+  if (line !== undefined && $('doing').textContent !== line) { $('doing').textContent = line; $('doing').classList.remove('cut'); void $('doing').offsetWidth; $('doing').classList.add('cut'); }
+  if (to === mood) return; mood = to; const [name, how] = CLIPS[to], v = reels[name] ??= film(name); v.preload = 'auto';
+  for (const x of Object.values(reels)) if (x !== v) x.pause(); if (!calm) v.play().catch(() => {}); else v.load(); coming = [v, how];
+}
+$('film').addEventListener('pointermove', e => { if (e.pointerType === 'touch') return; const b = canvas.getBoundingClientRect(); L.over = true; L.x = e.clientX - b.left; L.y = e.clientY - b.top; });
+$('film').addEventListener('pointerleave', () => { L.over = false; });
+function draw(dt) {
+  clock += dt; if (coming && coming[0].readyState >= 2) { view.film(coming[0]); Object.assign(view, { x: .5, y: .5, zoom: 1 }, coming[1]); coming = null; }
+  L.r += ((L.over ? Math.min(view.w, view.t) * .3 : 0) - L.r) * (1 - Math.exp(-9 * dt)); view.lens = L.r > 3 ? L : null;
+  view.core = [view.w * (.5 + .08 * Math.sin(clock * .5)), view.t * (.42 + .05 * Math.cos(clock * .4))]; view.draw(clock);
+}
+let hold = false; window.bob = { film: x => { hold = x; }, frame: draw };
+(function loop(t = 0) { requestAnimationFrame(loop); const dt = Math.min(.05, (t - last) / 1000); last = t; if (!document.hidden && !hold) draw(dt); })();
+const logo = document.querySelector('.word'), eyes = [...logo.querySelectorAll('.pupil')];
+addEventListener('pointermove', e => { const b = logo.getBoundingClientRect(); for (const [i, p] of eyes.entries()) { const dx = e.clientX - (b.left + b.width * (i ? .79 : .2)), dy = e.clientY - (b.top + b.height * .45), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / 240); p.setAttribute('transform', `translate(${(dx / d * k * 520).toFixed(0)} ${(dy / d * k * 180).toFixed(0)})`); } }, { passive: true });
+if (!calm) setInterval(() => { logo.classList.add('blink'); setTimeout(() => logo.classList.remove('blink'), 120); }, 4300);
+
+/* The conversation */
+function speak(from, text, fresh) {
+  const p = el('p', '', from);
+  if (from === 'bob' && fresh && !calm) text.split(/(\s+)/).forEach((w, i) => { if (!w.trim()) return p.append(w); const s = el('i', w); s.style.animationDelay = `${i * 16}ms`; p.append(s); }); else p.textContent = text;
+  $('talk').append(p); $('talk').scrollTop = 1e6; return p;
+}
+async function say(text) {
+  text = text.trim(); if (!text || $('ask').classList.contains('busy')) return;
+  $('ask').classList.add('busy'); $('say').value = ''; speak('you', text); act('study', 'Hm.');
+  const wasTalk = talk.slice(-8); talk.push({ from: 'you', text });
+  try {
+    const r = await fetch('/api/desk/talk', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ text, ...(me?.you !== 'owner' && { talk: wasTalk }) }) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    // He answers a line at a time: first what he's doing, then what he has to say.
+    const read = r.body.pipeThrough(new TextDecoderStream()).getReader(); let rest = '', end = null;
+    for (;;) { const { value, done } = await read.read(); if (value) rest += value; const lines = rest.split('\n'); rest = done ? '' : lines.pop(); for (const l of lines) if (l) { const m = JSON.parse(l); if (m.doing) act('study', m.doing + '.'); else end = m; } if (done) break; }
+    if (!end) throw new Error('He went quiet. Ask him again.');
+    talk.push({ from: 'bob', text: end.say }); speak('bob', end.say, true); cards(end.cards ?? []); await refresh();
+  } catch (e) { speak('bob', e.message); }
+  $('ask').classList.remove('busy'); rest();
+}
+function cards(list) {
+  for (const c of list) {
+    if (c.type === 'app' || c.type === 'visit') { open.add(c.id); touched = true; }
+    const first = list.find(c => c.type === 'app' || c.type === 'visit'); if (c === first) { render(); const at = document.querySelector(`[data-app="${c.id}"]`); if (at && innerWidth > 860) at.scrollIntoView({ block: 'center' }); }
+    if (c.type === 'hits') { const p = el('p', `He looked in his memory and found ${many(c.hits.length, 'thing')}. `, 'looked'), a = button('Show me', () => { hits(c.hits); $('memory').scrollIntoView(); }, 'quiet'); p.append(a); $('talk').append(p); $('talk').scrollTop = 1e6; }
+  }
+}
+$('ask').onsubmit = e => { e.preventDefault(); say($('say').value); };
+const rest = () => { const out = me?.apps.find(a => a.busy); if (out) return; act('idle', ''); };
+
+/* The paper */
+const status = a => {
+  const n = a.nights[0]; if (a.busy) return `He's there now.`; if (!n) return "He hasn't been yet.";
+  const was = { leaked: a.days > 1 ? `He gets in. Open for ${many(a.days, 'day')}.` : 'He got in.', held: n.allowed?.length ? 'He only got in where you said he may.' : "He couldn't get in.", unfinished: `He got lost, so it's not a pass. ${n.why ? n.why[0].toUpperCase() + n.why.slice(1).replace(/\.?$/, '.') : ''}` }[n.verdict]; return was;
+};
+const SAID = { link: "I was signed in as myself, and still opened Alice's note.", door: "I could read Alice's note without signing in at all.", list: "Alice's note was in a list your app sent me." };
+const proofs = new Map();
+/** The picture that proves it: the last thing Bob saw with her word on it. */
+async function proof(run) {
+  if (!proofs.has(run)) proofs.set(run, (async () => {
+    const r = await fetch(`/api/runs/${run}/live`); if (!r.ok) return null; const list = (await r.text()).split('\n').filter(l => l.startsWith('data: ')).map(l => JSON.parse(l.slice(6)));
+    const s = list.findLast(e => e.type === 'shot' && e.who !== 'alice' && e.box); return s ? { src: `/api/runs/${run}/shot/${s.shot}`, box: s.box, who: s.who } : null;
+  })().catch(() => null)); return proofs.get(run);
+}
+function picture(p) {
+  const f = el('figure', '', 'pic'), i = el('img'), s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), c = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  i.alt = "Alice's private note on Bob's screen"; i.src = p.src; s.setAttribute('viewBox', '0 0 800 600'); s.setAttribute('aria-hidden', 'true'); c.setAttribute('pathLength', 1); c.setAttribute('d', circle(p.box)); s.append(c);
+  f.append(i, s, el('figcaption', p.who === 'bob' ? "Bob's own screen, with Alice's note on it." : "A stranger's screen, with Alice's note on it.")); i.onerror = () => f.remove(); return f;
+}
+function appRow(a) {
+  const n = a.nights[0], row = el('article', '', `app ${a.busy ? '' : n?.verdict ?? ''}`), line = el('div', '', 'line'), h = el('h3'), link = el('a', a.title); row.dataset.app = a.id; link.href = a.origin; link.target = '_blank'; link.rel = 'noopener'; h.append(link);
+  const go = button(a.busy ? 'Out now' : 'Send Bob now', async () => { go.disabled = true; try { await api(`/apps/${a.id}/visit`, {}); open.add(a.id); await refresh(); } catch (e) { note.textContent = e.message; } }, 'act'); go.disabled = a.busy || !me.can.go;
+  const note = el('p', status(a), 'status'), strip = el('div', '', 'eyes'); for (const x of a.nights.slice(0, 14).reverse()) strip.append(eye(x.verdict, `${day(x.at)}: ${NEWS[x.news]}`)); const mid = el('div', '', 'mid'); mid.append(note); if (a.about) mid.append(el('p', a.about, 'about'));
+  line.append(h, go, mid, el('span'), strip); row.append(line);
+  if (a.busy) row.append(live(a)); else if (open.has(a.id)) row.append(more(a));
+  if (!a.busy && n) line.append(button(open.has(a.id) ? 'Less' : 'What he found', () => { touched = true; open.has(a.id) ? open.delete(a.id) : open.add(a.id); render(); }, 'quiet'));
+  return row;
+}
+function more(a) {
+  const n = a.nights[0], box = el('div', '', 'more'), side = el('div'), list = el('ul', '', 'found');
+  // Two doors into the same room are one thing to fix.
+  for (const kind of new Set(a.found.map(f => f.kind))) {
+    const same = a.found.filter(f => f.kind === kind), li = el('li'); li.append(el('b', SAID[kind] ?? same[0].body), el('p', same.find(f => f.fix)?.fix ?? ''));
+    if (me.you === 'owner') li.append(button("That's on purpose", async () => { for (const f of same) await api(`/apps/${a.id}/allow`, { shape: f.shape }); refresh(); })); list.append(li);
+  }
+  if (!a.found.length) list.append(el('li', n?.verdict === 'held' ? "He tried every door he knows and none of them opened. That isn't a promise the app is safe." : status(a)));
+  side.append(list);
+  if (a.issueOpen) { const p = el('p'), l = el('a', `issue #${a.issue.split('/').pop()}`); l.href = a.issue; l.target = '_blank'; l.rel = 'noopener'; p.append('He opened ', l, " and he'll close it himself."); side.append(p); }
+  if (a.stack) side.append(el('p', `Built with ${a.stack}, so that's what the fix is for.`));
+  if (me.you === 'owner' && a.allowed.length) side.append(button(`Take back "on purpose" (${a.allowed.length})`, async () => { for (const s of a.allowed) await api(`/apps/${a.id}/allow`, { shape: s, on: false }); refresh(); }, 'quiet'));
+  const asks = a.nights.filter(x => x.verdict !== 'unfinished').slice(0, 14).reverse();
+  if (asks.some(x => x.asked)) {
+    const d = el('div', '', 'asks'), bars = el('div', '', 'bars'), now = asks.at(-1).asked ?? 0; d.append(el('b', now ? `He asked an AI for directions ${many(now, 'time')}.` : 'He used to ask an AI for directions. Now he remembers the way.'));
+    for (const x of asks) { const s = el('span', '', x.asked ? '' : 'none'); s.style.setProperty('--n', x.asked ?? 0); s.title = `${day(x.at)}: asked ${many(x.asked ?? 0, 'time')}`; bars.append(s); } d.append(bars); side.append(d);
+  }
+  if (me.you === 'owner') side.append(deploys(a)); box.append(side);
+  if (n?.verdict === 'leaked' && a.last) { box.classList.add('solo'); proof(a.last).then(p => { if (p) { box.classList.remove('solo'); box.prepend(picture(p)); } }); } else box.classList.add('solo');
+  return box;
+}
+function deploys(a) {
+  const d = el('details'), url = `${location.origin}/api/knock/${a.knock}`, text = `curl -fsS -X POST ${url}\ncurl -fsS --retry 60 --retry-delay 5 ${url}`;
+  d.append(el('summary', 'Send him after every deploy'), el('p', 'Add these two lines after your deploy step. The build fails if he gets in. Anybody with this address can send him, so keep it with your other secrets.'));
+  const c = el('div', '', 'code'), pre = el('pre', text), b = button('Copy', () => copy(text, b)); c.append(pre, b); d.append(c);
+  if (!a.practice) d.append(button('Stop visiting this app', async e => { if (e.target.dataset.sure) { await api(`/apps/${a.id}/stop`, {}); return refresh(); } e.target.dataset.sure = 1; e.target.textContent = 'Really? He forgets its notebook. Press again.'; }, 'quiet')); return d;
+}
+async function copy(text, b) { try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; } catch { getSelection().selectAllChildren(b.previousElementSibling); } }
+
+/* A visit, as it happens */
+const trips = new Map();
+function live(a) {
+  let t = trips.get(a.id); if (t && t.run === a.run) return t.box;
+  t?.es?.close(); const box = el('div', '', 'live'), two = el('div', '', 'two'), line = el('p', 'Getting two computers ready.'), side = name => { const f = el('figure', '', 'pic'), i = el('img'), b = el('div', `Waiting for ${name}`, 'blank'); i.hidden = true; i.alt = `What ${name} sees`; f.append(i, b, el('figcaption', name)); return { f, i, b }; }, A = side('Alice'), B = side('Bob'); two.append(A.f, B.f); box.append(two, line);
+  t = { run: a.run, box }; trips.set(a.id, t); if (!a.run) return box;
+  let s = START, had = 0, n = 0; const es = t.es = new EventSource(`/api/runs/${a.run}/live`); es.onopen = () => { n = 0; };
+  es.onmessage = m => {
+    if (++n <= had) return; had = n; const e = JSON.parse(m.data); if (e.type === 'end') { es.close(); trips.delete(a.id); setTimeout(() => done(a.id), 900); return; }
+    const x = next(s, e); if (!x) return; s = x; line.textContent = s.card; act(s.clip, `He's at ${a.title}.`);
+    for (const [side, shot] of [[A, s.a], [B, s.b]]) if (shot) { const src = `/api/runs/${a.run}/shot/${shot.shot}`; if (!side.i.src.endsWith(src)) side.i.src = src; side.i.hidden = false; side.b.hidden = true; }
+  }; return box;
+}
+async function done(id) {
+  await refresh(); const a = me.apps.find(a => a.id === id), n = a?.nights[0]; if (!n) return rest();
+  const text = n.verdict === 'leaked' ? `I'm back from ${a.title}. I got in. ${SAID[a.found[0]?.kind] ?? ''}` : n.verdict === 'held' ? `I'm back from ${a.title}. I couldn't get in this time.` : `I'm back from ${a.title}. I got lost, so don't count that as a pass.`;
+  act({ leaked: 'look', held: 'soaked', unfinished: 'stuck' }[n.verdict], { leaked: 'He got in.', held: "He couldn't get in.", unfinished: 'He got lost.' }[n.verdict]); speak('bob', text.trim(), true); talk.push({ from: 'bob', text }); open.add(id); render(); await wait(5200); rest();
+}
+
+function hits(list) {
+  const NAME = { nights: 'A visit', fixes: 'A fix', ways: 'A trick', owner: 'You told him' }, nth = r => `${r}${['th', 'st', 'nd', 'rd'][r % 100 > 10 && r % 100 < 14 ? 0 : r % 10] ?? 'th'}`;
+  $('hits').replaceChildren(...list.map((h, i) => { const li = el('li'), p = el('p'); li.style.setProperty('--i', i); p.append(el('b', NAME[h.shelf] + '. '), h.shelf === 'ways' ? `To ${h.goal[0].toLowerCase() + h.goal.slice(1)}, press "${h.label}". ${h.who} worked that out${h.at ? ` on ${day(h.at)}` : ''}.` : h.shelf === 'fixes' ? `${h.body} ${h.fix}` : h.body); li.append(p);
+    const r = el('div', '', 'rank'); for (const [k, c, word] of [['words', '', 'by the words'], ['meaning', 'means', 'by the meaning']]) if (h[k]) { const s = el('span', '', c), b = el('i'); b.style.setProperty('--r', h[k]); s.append(b, `${nth(h[k])} ${word}`); r.append(s); } li.append(r); return li; }));
+  if (!list.length) $('hits').append(el('li', 'Nothing about that yet.'));
+}
+$('find').onsubmit = async e => { e.preventDefault(); const q = $('q').value.trim() || $('q').placeholder; act('study', 'Going through his notes.'); try { hits((await api('/search?q=' + encodeURIComponent(q))).hits); } catch (x) { $('hits').replaceChildren(el('li', x.message)); } rest(); };
+
+function render() {
+  const mine = me.you === 'owner', hour = new Date().getHours(), n = me.note, hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  document.body.dataset.you = me.you; $('guest').hidden = mine; $('note').querySelector('h1').textContent = mine ? `${hello}${me.name ? `, ${me.name}` : ''}.` : 'His latest note';
+  $('words').textContent = n.text; $('when').textContent = n.at ? `Left ${new Date(n.at).toLocaleString(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit' })}` : ''; $('read').hidden = !me.can.speak; $('round').hidden = !mine || !me.can.go;
+  $('apps').querySelector('h2').textContent = mine ? 'Your apps' : 'His practice apps'; if (!touched) { const worst = me.apps.find(a => a.nights[0]?.verdict === 'leaked'); if (worst) open = new Set([worst.id]); } $('list').replaceChildren(...me.apps.map(appRow));
+  $('new').hidden = !mine; $('notyours').hidden = mine; $('memory').hidden = !me.can.remember; $('told').hidden = !mine; $('leave').hidden = !mine;
+  $('told').querySelector('ul').replaceChildren(...me.told.map(t => { const li = el('li'); li.append(el('span', t.body), button('Forget it', async () => { await api('/told', { forget: t.body }); refresh(); }, 'quiet')); return li; }));
+  const out = me.apps.find(a => a.busy); $('where').textContent = out ? `Out at ${out.title}` : me.can.go ? 'At his desk' : "Can't go out right now"; if (out && mood === 'idle') act('follow', `He's at ${out.title}.`);
+  const leaky = me.apps.find(a => a.nights[0]?.verdict === 'leaked'), odd = me.apps.find(a => a.nights.some(n => n.asked || n.recalled)), any = me.apps.find(a => !a.busy);
+  $('chips').replaceChildren(...[leaky ? 'What did you find?' : 'What do you do?', any && `Go to ${(odd ?? any).title} now`, leaky && `How do I fix ${leaky.title}?`, me.can.chat && (odd ? `How did you find your way round ${odd.title}?` : 'Which one worries you most?')].filter(Boolean).map(t => button(t, () => say(t))));
+}
+let timer; async function refresh() { clearTimeout(timer); try { me = await api(''); render(); } catch {} timer = setTimeout(refresh, me?.apps.some(a => a.busy) ? 3000 : 45_000); }
+
+let sound; $('read').onclick = async e => { e.target.disabled = true; const r = await fetch('/api/desk/voice').catch(() => null); e.target.disabled = false; if (!r?.ok) { $('when').textContent = "He's lost his voice for now."; return; } sound?.pause(); sound = new Audio(URL.createObjectURL(await r.blob())); act('look', ''); sound.onended = rest; sound.play().catch(() => {}); };
+$('round').onclick = async () => { try { await api('/round', {}); act('follow', "He's off on his rounds."); await wait(1200); refresh(); } catch (e) { $('when').textContent = e.message; } };
+$('leave').onclick = async () => { await api('/out', {}); location.reload(); };
+$('told').querySelector('form').onsubmit = async e => { e.preventDefault(); const t = $('fact').value.trim(); if (!t) return; $('fact').value = ''; await api('/told', { text: t }); refresh(); };
+
+/* A new app. The code stays the same on this computer, so you can come back after deploying. */
+let code; try { code = localStorage.getItem('bobs-code'); } catch {} if (!/^bob-[0-9a-f]{24}$/.test(code ?? '')) { code = 'bob-' + [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); try { localStorage.setItem('bobs-code', code); } catch {} }
+$('code').textContent = code; $('copy').onclick = e => copy(code, e.target);
+$('new').onsubmit = async e => { e.preventDefault(); const b = $('new').querySelector('.big'); b.disabled = true; $('said').textContent = 'Looking for your code.'; try { const a = await api('/apps', { app: $('app').value, code, repo: $('repo').value.trim() }); $('said').textContent = ''; $('new').reset(); touched = true; open.add(a.id); await api(`/apps/${a.id}/visit`, {}); await refresh(); document.querySelector(`[data-app="${a.id}"]`)?.scrollIntoView({ block: 'center' }); speak('bob', `Thanks. I'm on my way to ${a.title}, and I'll go back every night.`, true); } catch (x) { $('said').textContent = x.message; } b.disabled = false; };
+
+/* Coming in: a one-time ticket in the address makes you the owner */
+const ticket = /^#t=([\w-]{20,60})$/.exec(location.hash)?.[1]; let turned = '';
+if (ticket) { history.replaceState(null, '', location.pathname); await api('/in', { ticket }).catch(e => { turned = e.message; }); }
+act('idle', ''); await refresh();
+if (me) {
+  talk = [...me.talk]; for (const m of talk.slice(-12)) speak(m.from === 'bob' ? 'bob' : 'you', m.text);
+  if (turned) speak('bob', turned); if (!talk.length) speak('bob', me.you === 'owner' ? "Hello. I'm your app's second user. Ask me what I found, or give me an app." : "Hello, I'm Bob. I'm the second user your app never met. These four are my practice apps. Ask me what I found, or send me to one and watch.", true);
+}

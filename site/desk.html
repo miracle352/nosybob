@@ -1,1 +1,32 @@
-<!doctype html><title>desk</title>
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bob's desk</title>
+<meta name="description" content="Talk to Bob, read this morning's note, and send him to an app."><meta name="theme-color" content="#000000"><meta name="robots" content="noindex">
+<link rel="icon" href="/site/icon.svg" type="image/svg+xml"><link rel="preload" href="/site/anybody.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/site/desk.css"></head>
+<body>
+<a class="skip" href="#say">Skip to talking to Bob</a>
+<section id="bob" aria-label="Bob">
+  <header><a href="/" aria-label="Nosy Bob, front page"><svg class="word small" viewBox="130 -1575 15110 2060" aria-hidden="true"><path d="M136 0H694V-992L576 -1172H136ZM1360 0H1920V-577Q1920 -901 1739 -1042Q1558 -1183 1256 -1183Q862 -1183 628 -956Q394 -728 394 -605L664 -441Q664 -597 788 -709Q912 -821 1072 -821Q1214 -821 1287 -755Q1360 -689 1360 -535Z"/><g class="eye"><ellipse cx="3158" cy="-590" rx="986" ry="598"/><circle class="pupil" cx="3158" cy="-590" r="335"/></g><path d="M5336 8Q5726 8 5976 -81Q6226 -170 6226 -395Q6226 -596 5994 -664Q5761 -731 5436 -749Q5226 -764 5062 -774Q4898 -784 4898 -812Q4898 -838 4978 -849Q5058 -860 5216 -860Q5392 -860 5542 -821Q5692 -782 5746 -754L6180 -1044Q6070 -1097 5806 -1142Q5542 -1186 5228 -1186Q4890 -1186 4626 -1097Q4362 -1008 4362 -815Q4362 -615 4580 -524Q4798 -432 5118 -414Q5339 -399 5514 -397Q5688 -395 5688 -368Q5688 -340 5590 -329Q5492 -318 5352 -318Q5142 -318 4987 -357Q4832 -396 4778 -427L4344 -133Q4466 -83 4749 -38Q5032 8 5336 8Z"/><path d="M6883 0H7675L8214 -1172H7627L7281 -308H7277L6931 -1172H6346ZM6515 478Q6995 478 7264 385Q7533 292 7675 0L7149 -2Q7100 97 6968 114Q6835 131 6515 130Z"/><path d="M9060 0H9600L9620 -156V-1570H9060ZM10204 9Q10528 9 10750 -136Q10972 -280 10972 -590Q10972 -900 10750 -1042Q10528 -1183 10204 -1183Q9866 -1183 9626 -1059Q9386 -935 9386 -871L9618 -631Q9618 -691 9748 -756Q9878 -821 10034 -821Q10210 -821 10306 -757Q10402 -693 10402 -586Q10402 -480 10306 -416Q10210 -352 10034 -352Q9878 -352 9748 -418Q9618 -484 9618 -544L9386 -302Q9386 -238 9626 -114Q9866 9 10204 9Z"/><g class="eye"><ellipse cx="12120" cy="-590" rx="986" ry="598"/><circle class="pupil" cx="12120" cy="-590" r="335"/></g><path d="M13322 0H13862L13882 -156V-1570H13322ZM14466 9Q14790 9 15012 -136Q15234 -280 15234 -590Q15234 -900 15012 -1042Q14790 -1183 14466 -1183Q14128 -1183 13888 -1059Q13648 -935 13648 -871L13880 -631Q13880 -691 14010 -756Q14140 -821 14296 -821Q14472 -821 14568 -757Q14664 -693 14664 -586Q14664 -480 14568 -416Q14472 -352 14296 -352Q14140 -352 14010 -418Q13880 -484 13880 -544L13648 -302Q13648 -238 13888 -114Q14128 9 14466 9Z"/></svg></a><p id="where"></p></header>
+  <div id="film"><canvas aria-hidden="true"></canvas><p id="doing" aria-live="polite"></p></div>
+  <div id="talk" role="log" aria-live="polite" aria-label="Conversation"></div>
+  <div id="chips"></div>
+  <form id="ask"><label class="hush" for="say">Say something to Bob</label><input id="say" autocomplete="off" maxlength="600" placeholder="Ask him, or send him somewhere"><button>Say it</button></form>
+</section>
+<main id="paper">
+  <aside id="guest" hidden><p>You're a guest at this desk. Talk to Bob, and send him to any of his four practice apps. They're real apps on Fly, and we left holes in three of them.</p><a href="/#yours">Get your own Bob</a></aside>
+  <article id="note"><h1></h1><p id="words"></p><div class="row"><button type="button" id="read" hidden>Read it to me</button><button type="button" id="round" hidden>Do the rounds now</button><span id="when"></span></div></article>
+  <section id="apps"><h2></h2><div id="list"></div></section>
+  <section id="add"><h2>Give him an app</h2>
+    <form id="new"><ol>
+      <li><label for="app">Where is it?</label><input id="app" type="url" inputmode="url" placeholder="https://your-app.fly.dev" required></li>
+      <li><p class="q">Show him it's yours</p><p>Serve this, and nothing else, at <b>/.well-known/nosybob.txt</b>. Delete the file any time and he stops coming.</p><p class="code"><output id="code"></output><button type="button" id="copy">Copy</button></p></li>
+      <li><label for="repo">Where should he report?</label><p>A GitHub repo for his issues. Leave it empty and he'll only tell you here.</p><input id="repo" placeholder="you/your-app" pattern="[\w.\-]+/[\w.\-]+" autocomplete="off"><p class="fine">If that repo is public, everybody can read what he found. Use a private one.</p></li>
+    </ol><button class="big">Let him in</button><p id="said" aria-live="polite"></p></form>
+    <p id="notyours" hidden>This desk isn't yours, so he can't take on an app for good. You can still <a href="/#send">send him to your app once</a>, or <a href="/#yours">get your own Bob</a>.</p>
+  </section>
+  <section id="memory"><h2>What he remembers</h2><p>Every visit, every fix and every button he had to work out. He looks things up twice, by the exact words and by what they mean, and Pinecone merges the two.</p>
+    <form id="find"><label class="hush" for="q">Search his memory</label><input id="q" placeholder="odd buttons" maxlength="200" autocomplete="off"><button>Look it up</button></form><ul id="hits"></ul></section>
+  <section id="told" hidden><h2>What you've told him</h2><p>He keeps these in mind when he writes to you.</p><ul></ul><form><label class="hush" for="fact">Tell him something</label><input id="fact" maxlength="300" placeholder="Pinboard launches on Friday" autocomplete="off"><button>Tell him</button></form></section>
+  <footer><p>Code decides what he found. The AI only helps him talk and find his way.</p><button type="button" id="leave" hidden>Leave the desk</button></footer>
+</main>
+<script type="module" src="/site/desk.js"></script>
+</body></html>
