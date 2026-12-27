@@ -6,7 +6,7 @@ const get = (o, path) => path.split('.').reduce((x, k) => x?.[k], o);
 export async function owns(origin, code) {
   if (!code) return false;
   try {
-    const r = await fetch(new URL('/.well-known/second-person.txt', origin), { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
+    const r = await fetch(new URL('/.well-known/nosybob.txt', origin), { redirect: 'manual', signal: AbortSignal.timeout(10_000) });
     return r.ok && (await r.text()).trim() === code;
   } catch { return false; }
 }

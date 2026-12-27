@@ -16,7 +16,7 @@ export function diary({ leaky = true, code = '', restock = 10_000 } = {}) {
       const url = new URL(req.url, 'http://x'), route = `${req.method} ${url.pathname}`;
       let raw = ''; for await (const c of req) { raw += c; if (raw.length > 1e5) return send(413, { error: 'too big' }); }
       const body = raw ? JSON.parse(raw) : {}, me = sessions.get(/sid=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]);
-      if (route === 'GET /.well-known/second-person.txt') return code ? send(200, code) : send(404, 'no');
+      if (route === 'GET /.well-known/nosybob.txt') return code ? send(200, code) : send(404, 'no');
       if (route === 'POST /signup') { if (!body.email || users.has(body.email)) return send(400, { error: 'bad email' }); users.set(body.email, 1); const sid = randomUUID(); sessions.set(sid, body.email); return send(201, { ok: true }, { 'set-cookie': `sid=${sid}; HttpOnly; SameSite=Lax; Path=/` }); }
       if (route === 'GET /') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(PAGE); }
       const one = /^\/(notes|files)\/(\d+)$/.exec(url.pathname);
