@@ -2,8 +2,8 @@
 import { randomUUID } from 'node:crypto'; import { mkdirSync, readFileSync, readdirSync, writeFileSync, renameSync } from 'node:fs'; import { join } from 'node:path';
 const day = () => new Date().toISOString().slice(0, 10);
 export class Runs {
-  constructor({ dir, start, perPerson = 3, perDay = 30, line = 5 }) {
-    mkdirSync(dir, { recursive: true }); Object.assign(this, { dir, start, perPerson, perDay, line, waiting: [], now: null, watchers: new Map(), all: new Map(), used: new Map(), day: day() });
+  constructor({ dir, start, after, perPerson = 3, perDay = 30, line = 5 }) {
+    mkdirSync(dir, { recursive: true }); Object.assign(this, { dir, start, after, perPerson, perDay, line, waiting: [], now: null, watchers: new Map(), all: new Map(), used: new Map(), day: day() });
     for (const f of readdirSync(dir).filter(f => /^[0-9a-f-]{36}\.json$/.test(f))) try { const r = JSON.parse(readFileSync(join(dir, f))); if (r.state !== 'done') { r.state = 'stopped'; this.save(r); } this.all.set(r.id, r); } catch {}
   }
   save(r) { const f = join(this.dir, `${r.id}.json`); writeFileSync(f + '.tmp', JSON.stringify(r)); renameSync(f + '.tmp', f); }
@@ -21,7 +21,7 @@ export class Runs {
   async next() {
     if (this.now || !this.waiting.length) return;
     const { r, code } = this.waiting.shift(); this.now = r; r.state = 'running'; r.began = Date.now(); this.tell(r, { type: 'start' });
-    try { await this.start({ origin: r.origin, code, tell: e => this.tell(r, e) }); r.state = 'done'; this.tell(r, { type: 'end', verdict: verdict(r.results) }); }
+    try { await this.start({ origin: r.origin, code, tell: e => this.tell(r, e) }); await this.after?.(r, e => this.tell(r, e)).catch(e => console.error(r.id, e.message)); r.state = 'done'; this.tell(r, { type: 'end', verdict: verdict(r.results) }); }
     catch (e) { console.error(r.id, e.message); r.state = 'stopped'; this.tell(r, { type: 'end', verdict: 'unfinished', why: /owner code/.test(e.message) ? 'We could not find your code on that app.' : 'Something broke on our side.' }); }
     this.save(r); this.watchers.delete(r.id); this.now = null; this.next();
   }
