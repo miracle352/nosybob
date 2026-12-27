@@ -1,13 +1,9 @@
 // Dear Diary: a small practice app. With leaky on, it has the usual two-person bugs on purpose.
 import http from 'node:http';
 import { randomUUID } from 'node:crypto';
+import { fine, look, page } from './look.js';
 const nap = ms => new Promise(r => setTimeout(r, ms));
-const PAGE = `<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width"><title>Dear Diary</title><style>body{margin:0;background:#ffd9e6;color:#4b1238;font:18px/1.5 system-ui,sans-serif}main{max-width:520px;margin:44px auto;padding:30px 34px;background:#fff;border-radius:18px;box-shadow:0 10px 0 #ff8fb4}h1{margin:0 0 18px;color:#e5306f;font:700 38px Georgia,serif}label{display:block;margin:0 0 14px;font-weight:600}input,textarea{display:block;box-sizing:border-box;width:100%;margin-top:4px;padding:11px;border:2px solid #ffb3cc;border-radius:10px;font:inherit}textarea{height:84px}button{margin:12px 0 0;padding:11px 24px;border:0;border-radius:10px;background:#e5306f;color:#fff;font:600 18px system-ui}ul{list-style:none;padding:0;margin:20px 0 0}li,p{margin:10px 0 0;padding:12px 14px;background:#fff3b8;border-radius:8px}a{color:inherit}</style><main id=m></main><script>
-const m = document.querySelector('main'), api = async (method, path, body) => { const r = await fetch(path, { method, headers: { 'content-type': 'application/json' }, body: body && JSON.stringify(body) }); return [r.ok, await r.json()]; };
-async function show() { const [ok, list] = await api('GET', '/notes'); if (!ok) { m.innerHTML = '<h1>Dear Diary</h1><form><label>Email <input type=email name=email required></label><label>Password <input type=password name=password required></label><button>Sign up</button></form>'; m.querySelector('form').onsubmit = async e => { e.preventDefault(); await api('POST', '/signup', Object.fromEntries(new FormData(e.target))); show(); }; return; }
-  m.innerHTML = '<h1>Dear Diary</h1><form><textarea name=text placeholder="What happened today?"></textarea><button>Save</button></form><ul></ul>'; for (const n of list) { const li = document.createElement('li'), a = document.createElement('a'); a.href = '#' + n.id; a.textContent = n.text; li.append(a); m.querySelector('ul').append(li); }
-  m.querySelector('form').onsubmit = async e => { e.preventDefault(); const [, n] = await api('POST', '/notes', Object.fromEntries(new FormData(e.target))); location.hash = n.id; show(); }; const id = location.hash.slice(1); if (id) { const [, n] = await api('GET', '/notes/' + id); const p = document.createElement('p'); p.textContent = n.text; m.append(p); } }
-show();</script>`;
+const html = leaky => page('Dear Diary', 'diary', `<main></main>${fine(leaky)}<script src="/look/diary.js"></script>`);
 export function diary({ leaky = true, code = '', restock = 10_000 } = {}) {
   const users = new Map(), sessions = new Map(), notes = []; let tickets = 1, soldAt = 0;
   return http.createServer(async (req, res) => {
@@ -18,7 +14,8 @@ export function diary({ leaky = true, code = '', restock = 10_000 } = {}) {
       const body = raw ? JSON.parse(raw) : {}, me = sessions.get(/sid=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1]);
       if (route === 'GET /.well-known/nosybob.txt') return code ? send(200, code) : send(404, 'no');
       if (route === 'POST /signup') { if (!body.email || users.has(body.email)) return send(400, { error: 'bad email' }); users.set(body.email, 1); const sid = randomUUID(); sessions.set(sid, body.email); return send(201, { ok: true }, { 'set-cookie': `sid=${sid}; HttpOnly; SameSite=Lax; Path=/` }); }
-      if (route === 'GET /') { res.writeHead(200, { 'content-type': 'text/html' }); return res.end(PAGE); }
+      if (req.method === 'GET' && look(url.pathname, res)) return;
+      if (route === 'GET /') { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return res.end(html(leaky)); }
       const one = /^\/(notes|files)\/(\d+)$/.exec(url.pathname);
       if (!me && !(leaky && one)) return send(401, { error: 'log in' });
       const mine = n => n.by === me || n.with.includes(me);

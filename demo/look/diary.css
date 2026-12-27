@@ -1,0 +1,25 @@
+@font-face{font-family:Shrikhand;src:url(shrikhand.woff2);font-display:block}@font-face{font-family:Gochi;src:url(gochi.woff2);font-display:block}
+:root{--cover:#cf0f4c;--dark:#8d0a35;--butter:#ffe27a;--page:#fffaf0;--blush:#ffdbe6;--ink:#2a2f8f;--rule:#c9d7f5}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;grid-template-rows:1fr auto;background:#ffa9c4 radial-gradient(circle at 12px 12px,#ff94b5 0 5px,transparent 5.5px) 0 0/48px 48px;color:var(--ink);font:22px/1.3 Gochi,cursive}
+main{align-self:center;justify-self:center;width:min(100% - 32px,1080px);margin:28px 0 12px}
+h1,h2{font:400 1em/1 Shrikhand,serif;margin:0}
+.book{position:relative;background:var(--cover);border-radius:14px 26px 26px 14px;box-shadow:0 14px 0 var(--dark),0 30px 40px #7a0b3055}
+/* shut */
+.shut{display:grid;grid-template-columns:1.1fr 1fr;gap:clamp(20px,5vw,64px);align-items:center;padding:clamp(28px,5vw,60px) clamp(34px,7vw,86px) clamp(28px,5vw,60px) clamp(54px,7vw,92px)}
+.shut::before{content:"";position:absolute;inset:14px 14px 14px 40px;border:3px dashed #ff7ba3;border-radius:14px;pointer-events:none}.shut::after{content:"";position:absolute;left:0;top:0;bottom:0;width:26px;background:var(--dark);border-radius:14px 0 0 14px}
+.shut h1{font-size:clamp(58px,11vw,150px);line-height:.86;color:var(--butter);transform:rotate(-5deg)}.shut .tag{color:#ffd3e0;font-size:24px;margin:26px 0 0;max-width:15em}
+.lock{position:absolute;right:-22px;top:50%;width:84px;transform:translateY(-50%);z-index:2}
+form{position:relative;z-index:1}.plate{background:var(--page);padding:26px 26px 28px;border-radius:6px;transform:rotate(1.4deg)}
+label{display:block;margin-bottom:14px}input,textarea{display:block;width:100%;font:inherit;color:var(--ink);border:0;border-bottom:3px solid var(--ink);background:transparent;padding:6px 2px;border-radius:0}input:focus,textarea:focus{outline:3px solid var(--butter);outline-offset:3px}
+button{font:400 26px/1 Shrikhand,serif;background:var(--cover);color:var(--butter);border:0;border-radius:40px;padding:14px 30px 15px;margin-top:8px;cursor:pointer;box-shadow:0 5px 0 var(--dark);transition:transform .1s,box-shadow .1s}button:hover{transform:translateY(-2px);box-shadow:0 7px 0 var(--dark)}button:active{transform:translateY(5px);box-shadow:none}
+/* open */
+.open{display:grid;grid-template-columns:1fr 1fr;padding:16px;background:var(--cover)}.leaf{min-height:min(470px,72vh);padding:30px 34px;background:var(--page);position:relative;min-width:0}
+.left{border-radius:8px 0 0 8px;background:var(--blush);box-shadow:inset -26px 0 26px -20px #a01f4d55}.right{border-radius:0 8px 8px 0;box-shadow:inset 26px 0 26px -20px #7a5a3055;background:var(--page) repeating-linear-gradient(transparent 0 35px,var(--rule) 35px 37px) 0 24px}
+.day{font:400 clamp(110px,19vw,230px)/.8 Shrikhand,serif;color:var(--cover);margin:14px 0 18px -6px}.left h2{font-size:30px;color:var(--cover)}
+.left .read{margin:26px 0 0;font-size:32px;line-height:1.3;overflow-wrap:anywhere;animation:ink .45s ease-out}@keyframes ink{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+.right h2{font-size:28px;color:var(--cover);margin-bottom:6px}textarea{height:112px;border:0;font-size:26px;line-height:37px;padding:2px 0;resize:none;background:transparent}textarea::placeholder{color:#8f93c9}
+ul{list-style:none;padding:0;margin:20px 0 0}li{margin:0 0 10px}li a{display:block;padding:9px 14px;background:var(--butter);color:var(--ink);text-decoration:none;border-radius:4px;overflow-wrap:anywhere;transform:rotate(-.6deg);transition:transform .15s}li:nth-child(even) a{transform:rotate(.7deg);background:#bfe6ff}li a:hover{transform:none}
+.fine{font:15px/1.4 Gochi,cursive;color:#7a0b30;text-align:center;margin:18px 16px 14px}
+@media(max-width:920px){.lock{right:-8px;width:70px}}
+@media(max-width:700px){.shut,.open{grid-template-columns:1fr}.shut{padding-top:44px;gap:30px}.leaf{min-height:0;border-radius:0!important;box-shadow:none}.day{font-size:120px}.lock{display:none}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
