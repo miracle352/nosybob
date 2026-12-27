@@ -21,6 +21,7 @@ export function fakeFly({ failFork, busyOnce } = {}) {
     if (parts[1] === 'services') { s.svc = JSON.parse(b).process; start(s); return out(200, {}); }
     if (parts[1] === 'exec') { const argv = JSON.parse(b).argv;
       if (argv[0] === 'mkdir') s.mine = argv[2];
+      if (argv[0] === 'sudo') return out(200, { type: 'exec', exit_status: s.rules ? 100 : 0, stdout: '' });
       if (argv[1]?.endsWith('cli.js')) return out(200, { type: 'exec', exit_status: s.rules || !JSON.parse(b).env.PLAYWRIGHT_BROWSERS_PATH ? 1 : 0, stdout: '' });
       if (argv[0] === 'npm') { if (s.mine !== argv[3] || s.rootPkg) return out(200, { type: 'exec', exit_status: 243, stderr: 'EACCES' }); if (s.rules) return out(200, { type: 'exec', exit_status: 1, stderr: 'network locked' }); symlinkSync(new URL('../node_modules', import.meta.url).pathname, join(s.d, 'home/sprite/nosybob-kit/node_modules')); return out(200, { type: 'exec', exit_status: 0, stdout: '' }); }
       if (argv[2]?.includes('.nosybob/') && JSON.parse(argv[2]).jar?.includes('.nosybob/')) return out(200, { type: 'exec', exit_status: 0, stdout: JSON.stringify({ error: 'EACCES' }) }); /* fs/write makes folders as root, commands run as sprite */ const a = argv.map(x => real(s, x)); return execFile(a[0], a.slice(1), { maxBuffer: 2e7, env: { ...process.env, NB_PORT: s.port } }, (e, stdout, stderr) => out(200, { type: 'exec', exit_status: e ? e.code : 0, stdout, stderr })); }

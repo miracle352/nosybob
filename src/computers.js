@@ -29,12 +29,13 @@ const DIR = '/home/sprite/nosybob-kit', LIB = 'playwright-core@1.66.1', env = { 
 export const withBrowsers = (fly, origin, fn, say = () => {}) => twoSprites(fly, origin, async s => {
   say('Alice has a computer');
   await fly.exec(s, ['mkdir', '-p', DIR]);   // made by the sprite user, so npm can write there
-  for (const f of ['eyes.js', 'window.js', 'ask.js']) await fly.write(s, `${DIR}/${f}`, file(f));
+  for (const f of ['eyes.js', 'window.js', 'ask.js', 'trust.js']) await fly.write(s, `${DIR}/${f}`, file(f));
   // Uploaded files belong to root and npm must be able to rewrite this one, so the sprite user makes it.
   await fly.exec(s, ['sh', '-c', `echo '{"type":"module"}' > ${DIR}/package.json`]);
   await fly.exec(s, ['npm', 'install', '--prefix', DIR, '--no-audit', '--no-fund', '--no-update-notifier', LIB], { timeout_ms: 180_000 });
   say('Installing a browser');
   await fly.exec(s, ['node', `${DIR}/node_modules/playwright-core/cli.js`, 'install', '--with-deps', '--only-shell', 'chromium'], { timeout_ms: 280_000, env });
+  await fly.exec(s, ['sudo', 'apt-get', 'install', '-y', '-q', 'libnss3-tools'], { timeout_ms: 120_000 });   // certutil, for trust.js
   const node = (await fly.exec(s, ['node', '-p', 'process.execPath'])).trim();   // services don't get the usual PATH
   await fly.service(s, 'window', { argv: [node, `${DIR}/window.js`], env: { APP: new URL(origin).origin, ...env } });
   say('Alice has a browser');
