@@ -167,7 +167,7 @@ export function helpdesk({ code = '', leaky = true } = {}) {
       return json(t, 201);
     }
     // The hole: open tickets are listed for everyone, not just the person who raised them.
-    if (u.pathname === '/api/tickets') return json(tickets.filter(t => (leaky ? t.open : t.by === me)));
+    if (u.pathname === '/api/tickets') return json(tickets.filter(t => (leaky ? t.open : t.by === me)).reverse().slice(0, 12));
     return json({ error: 'not found' }, 404);
   });
 }
