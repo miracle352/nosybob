@@ -1,5 +1,5 @@
 // Runs on Alice's or Bob's own computer: a real browser, plus a record of everything the app sent to it.
-import { chromium } from 'playwright-core';
+import { chromium } from 'playwright-core'; import { stackIn } from './stack.js';
 const MAX = 2_000_000, SAME = ['authorization', 'apikey', 'x-api-key', 'x-csrf-token', 'x-xsrf-token', 'x-auth-token', 'x-access-token'];
 export class Eyes {
   constructor({ origin, chrome = process.env.CHROME }) { Object.assign(this, { origin: new URL(origin).origin, chrome, people: new Map() }); }
@@ -9,8 +9,8 @@ export class Eyes {
     const context = await this.browser.newContext({ viewport: { width: 800, height: 600 } }), page = await context.newPage(), p = { context, page, calls: [], pending: new Set() };
     page.setDefaultTimeout(8000); page.on('dialog', d => d.accept().catch(() => {}));
     context.on('response', res => { const t = (async () => {
-      const q = res.request(); if (!['xhr', 'fetch', 'document'].includes(q.resourceType())) return;
-      let body = ''; try { body = (await res.body()).toString().slice(0, MAX); } catch {}
+      const q = res.request(), marks = async (text = '') => { p.stack ??= stackIn(`${q.url()}\n${Object.entries(await res.allHeaders().catch(() => ({}))).map(h => h.join(': ')).join('\n')}\n${text}`); }; if (!['xhr', 'fetch', 'document'].includes(q.resourceType())) return marks();
+      let body = ''; try { body = (await res.body()).toString().slice(0, MAX); } catch {} await marks(body);
       p.calls.push({ method: q.method(), url: q.url(), headers: await q.allHeaders().catch(() => ({})), data: q.postData(), status: res.status(), body, kind: q.resourceType() });
     })(); p.pending.add(t); t.finally(() => p.pending.delete(t)); });
     this.people.set(who, p); return p;
@@ -24,6 +24,7 @@ export class Eyes {
     if (op === 'tick') { await p.page.check(at, { force: true }); return {}; }
     if (op === 'click') { await p.page.click(at); await this.settle(p); return this.look(p); }
     if (op === 'reload') { await p.page.reload({ waitUntil: 'domcontentloaded' }); await this.settle(p); return this.look(p); }
+    if (op === 'built') return { stack: p.stack ?? null };
     // Where has this word shown up for this person? Only what the app sent, not what they typed.
     if (op === 'where') return { shown: (await this.text(p)).includes(word), url: p.page.url(), calls: p.calls.filter(c => c.body.includes(word)).map(({ method, url, data, status, kind }) => ({ method, url, data, status, kind, sent: (data ?? '').includes(word) || url.includes(word) })) };
     // A small picture of what this person is looking at, and where the word is on it.

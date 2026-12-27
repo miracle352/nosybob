@@ -1,0 +1,43 @@
+// Stand-ins for Pinecone and the language model, so the whole thing runs on a laptop with no keys. Used by the tests and by demo/site.js.
+import http from 'node:http';
+import { plain } from '../src/memory.js';
+
+const listen = s => new Promise(r => s.listen(0, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));
+// A few words that mean the same thing, which is as much "meaning" as a pretend index needs.
+const SAME = [['new', 'account', 'join', 'signup', 'register', 'hello'], ['write', 'save', 'raise', 'file', 'note', 'add'], ['leak', 'leaked', 'leaking', 'got', 'read', 'open', 'opened'], ['fixed', 'closed', 'shut', 'fix'], ['direction', 'directions', 'lost', 'button', 'way']];
+const sense = text => new Set(plain(text).split(' ').flatMap(w => { const i = SAME.findIndex(s => s.includes(w)); return i < 0 ? [w] : [w, `#${i}`]; }));
+
+export async function pretendPinecone({ slow = 0, noFusion = false } = {}) {
+  const shelves = {}, calls = []; let made = 0, polls = 0;
+  const srv = http.createServer(async (q, r) => {
+    let b = ''; for await (const c of q) b += c;
+    const j = b ? JSON.parse(b) : null, out = (s, o) => { r.writeHead(s, { 'content-type': 'application/json' }); r.end(JSON.stringify(o)); };
+    calls.push({ method: q.method, url: q.url, body: j });
+    if (q.headers['x-pinecone-api-version'] !== '2026-10') return out(400, { error: 'version' });
+    if (q.url === '/indexes') { made++; return out(201, { status: { ready: false } }); }
+    const m = /namespaces\/(\w+)\/documents\/(\w+)/.exec(q.url);
+    if (!m) return made ? out(200, { status: { ready: ++polls > slow } }) : out(404, {});
+    const shelf = shelves[m[1]] ??= new Map();
+    if (m[2] === 'upsert') { for (const d of j.documents) shelf.set(d._id, d); return out(200, {}); }
+    if (!shelf.size) return out(404, {});
+    if (j.fusion && noFusion) return out(412, { error: 'rank fusion is disabled' });
+    if (j.score_by.length > 1 && (!j.fusion || new Set(j.score_by.map(c => c.alias)).size !== j.score_by.length)) return out(400, { error: 'clauses need fusion and an alias each' });
+    const fits = d => Object.entries(j.filter ?? {}).every(([k, c]) => '$eq' in c ? d[k] === c.$eq : c.$in.includes(d[k])), docs = [...shelf.values()].filter(fits);
+    const ranks = j.score_by.map(c => {
+      const want = c.type === 'text' ? new Set(plain(c.query).split(' ')) : sense(c.query), score = d => { const have = c.type === 'text' ? new Set(plain(d.body).split(' ')) : sense(d.body); return [...want].filter(w => have.has(w)).length / Math.sqrt(have.size + 1); };
+      return docs.map(d => [d, score(d)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).map(([d, s], i) => [d._id, { rank: i + 1, score: s }]);
+    }).map(l => new Map(l));
+    const matches = docs.map(d => { const c = ranks.map(m => m.get(d._id) ?? null); return { ...d, _score: c.reduce((s, x) => s + (x ? 1 / (60 + x.rank) : 0), 0), ...(j.fusion?.include_scores && { _clauses: c }) }; }).filter(d => d._score > 0).sort((a, b) => b._score - a._score).slice(0, j.top_k);
+    out(200, { matches });
+  });
+  return { url: await listen(srv), shelves, calls, get made() { return made; }, stop() { srv.close(); srv.closeAllConnections(); } };
+}
+
+/** A model you can script: `answer` gets the messages and returns the text. */
+export async function pretendModel(answer) {
+  const seen = [], srv = http.createServer(async (q, r) => { let b = ''; for await (const c of q) b += c; const { messages } = JSON.parse(b); seen.push(messages); r.writeHead(200, { 'content-type': 'application/json' }); r.end(JSON.stringify({ choices: [{ message: { content: await answer(messages) } }] })); });
+  return { url: await listen(srv), seen, stop() { srv.close(); srv.closeAllConnections(); } };
+}
+
+/** Finds the helpdesk's odd buttons, the way the real one does. */
+export const guide = async q => { const want = /account/i.test(q.goal) ? /new|hello/i : /raise|file/i, i = q.view.items.find(i => i.kind !== 'box' && want.test(i.label)); return i ? { do: 'click', n: i.n } : { do: 'stuck' }; };

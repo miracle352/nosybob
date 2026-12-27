@@ -8,15 +8,19 @@ export class Runs {
     this.tidy();
   }
   save(r) { const f = join(this.dir, `${r.id}.json`); writeFileSync(f + '.tmp', JSON.stringify(r)); renameSync(f + '.tmp', f); }
-  today = () => [...this.all.values()].filter(r => !r.night && r.at.startsWith(day())).length;
-  add({ origin, code, practice, who, night }) {
+  today = () => [...this.all.values()].filter(r => (!r.night || r.night === 'guest') && r.at.startsWith(day())).length;
+  /** Live runs cost real computers, so visitors get a few a day. Throws when there are none left. */
+  allow(who) {
     if (this.day !== day()) { this.day = day(); this.used.clear(); }
-    if (!night) {
-    if (this.waiting.length >= this.line) throw Object.assign(new Error('The queue is full. Try again in a few minutes.'), { status: 429 });
-    if (this.today() >= this.perDay) throw Object.assign(new Error('That is all the live runs for today. You can still watch a saved one.'), { status: 429 });
-    if ((this.used.get(who) ?? 0) >= this.perPerson) throw Object.assign(new Error(`You have used your ${this.perPerson} live runs for today.`), { status: 429 });
-    this.used.set(who, (this.used.get(who) ?? 0) + 1); }
-    const r = { id: randomUUID(), at: new Date().toISOString(), origin, practice: !!practice, ...(night && { night }), state: 'waiting', events: [], results: [] };
+    const no = m => { throw Object.assign(new Error(m), { status: 429 }); };
+    if (this.waiting.length >= this.line) no('The queue is full. Try again in a few minutes.');
+    if (this.today() >= this.perDay) no('That is all the live runs for today. You can still watch a saved one.');
+    if ((this.used.get(who) ?? 0) >= this.perPerson) no(`You have used your ${this.perPerson} live runs for today.`);
+    this.used.set(who, (this.used.get(who) ?? 0) + 1);
+  }
+  add({ origin, code, practice, who, night, regular }) {
+    if (!night) this.allow(who);
+    const r = { id: randomUUID(), at: new Date().toISOString(), origin, practice: !!practice, ...(night && { night }), ...(regular && { regular }), state: 'waiting', events: [], results: [] };
     this.all.set(r.id, r); this.save(r); this.waiting.push({ r, code }); this.next(); return r;
   }
   shot(id, n) { const f = join(this.dir, id, `${n}.jpg`); return this.all.has(id) && /^\d{1,3}$/.test(n) && existsSync(f) ? readFileSync(f) : null; }
@@ -26,7 +30,7 @@ export class Runs {
   async next() {
     if (this.now || !this.waiting.length) return;
     this.tidy(); const { r, code } = this.waiting.shift(); this.now = r; r.state = 'running'; r.began = Date.now(); this.tell(r, { type: 'start' });
-    try { await this.start({ origin: r.origin, code, tell: e => this.tell(r, e) }); await this.after?.(r, e => this.tell(r, e)).catch(e => console.error(r.id, e.message)); r.state = 'done'; this.tell(r, { type: 'end', verdict: verdict(r.results) }); }
+    try { await this.start({ origin: r.origin, code, run: r, tell: e => this.tell(r, e) }); await this.after?.(r, e => this.tell(r, e)).catch(e => console.error(r.id, e.message)); r.state = 'done'; this.tell(r, { type: 'end', verdict: verdict(r.results) }); }
     catch (e) { console.error(r.id, e.message); r.state = 'stopped'; this.tell(r, { type: 'end', verdict: 'unfinished', why: /owner code/.test(e.message) ? 'We could not find your code on that app.' : e.status === 402 ? 'Fly had no free computer for Bob. Try again in a few minutes.' : 'Something broke on our side.' }); }
     this.save(r); this.watchers.delete(r.id); this.now = null; this.next();
   }
