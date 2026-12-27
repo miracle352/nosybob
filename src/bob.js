@@ -92,12 +92,10 @@ export class Bob {
       };
     const said = [
       { role: 'system', content: this.brief(owner) },
-      ...talk
-        .slice(-8)
-        .map(m => ({
-          role: m.from === 'bob' ? 'assistant' : 'user',
-          content: m.from === 'bob' ? JSON.stringify({ say: m.text }) : m.text,
-        })),
+      ...talk.slice(-8).map(m => ({
+        role: m.from === 'bob' ? 'assistant' : 'user',
+        content: m.from === 'bob' ? JSON.stringify({ say: m.text }) : m.text,
+      })),
       { role: 'user', content: text },
     ];
     for (let i = 0; i < STEPS; i++) {

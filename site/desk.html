@@ -20,7 +20,7 @@
       <li><label for="app">Where is it?</label><input id="app" type="url" inputmode="url" placeholder="https://your-app.fly.dev" required></li>
       <li><p class="q">Show him it's yours</p><p>Serve this, and nothing else, at <b>/.well-known/nosybob.txt</b>. Delete the file any time and he stops coming.</p><p class="code"><output id="code"></output><button type="button" id="copy">Copy</button></p></li>
       <li><label for="repo">Where should he report?</label><p>A GitHub repo for his issues. Leave it empty and he'll only tell you here.</p><input id="repo" placeholder="you/your-app" pattern="[\w.\-]+/[\w.\-]+" autocomplete="off"><p class="fine">If that repo is public, everybody can read what he found. Use a private one.</p></li>
-    </ol><button class="big">Let him in</button><p id="said" aria-live="polite"></p></form>
+    </ol><p id="post"></p><button class="big">Let him in</button><p id="said" aria-live="polite"></p></form>
     <p id="notyours" hidden>This desk isn't yours, so he can't take on an app for good. You can still <a href="/#send">send him to your app once</a>, or <a href="/#yours">get your own Bob</a>.</p>
   </section>
   <section id="memory"><h2>What he remembers</h2><p>Every visit, every fix and every button he had to work out. He looks things up twice, by the exact words and by what they mean, and Pinecone merges the two.</p>

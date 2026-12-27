@@ -612,6 +612,9 @@ function render() {
     if (worst) open = new Set([worst.id]);
   }
   $('list').replaceChildren(...me.apps.map(appRow));
+  $('post').textContent = me.can.mail
+    ? "If your app emails a code or a link when people sign up, that's fine. He and Alice bring their own inboxes and throw them away after."
+    : 'If your app emails a code when people sign up, connect AgentMail on your Fly dashboard first. Without an inbox he gets stuck there.';
   $('new').hidden = !mine;
   $('notyours').hidden = mine;
   $('memory').hidden = !me.can.remember;

@@ -63,6 +63,17 @@ export function next(s, e) {
       ms: 1100,
     };
   if (e.type === 'learn') return { ...s, card: `${who} writes that down for next time.`, clip: 'study', kind: 'recall', ms: 850 };
+  if (e.type === 'mail')
+    return {
+      ...s,
+      card: {
+        waiting: `${who} waits for the email.`,
+        code: `${who} types in the code from the email.`,
+        link: `${who} opens the link in the email.`,
+      }[e.what],
+      clip: e.what === 'waiting' ? 'study' : 'follow',
+      ms: 1000,
+    };
   if (e.type === 'saved') return { ...s, card: A ? 'Alice saves her private note.' : 'Bob is in, as himself.', ms: 1000 };
   if (e.type === 'result') {
     const out = e.check.startsWith('Someone'),

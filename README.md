@@ -57,7 +57,7 @@ Alice's and Bob's own computers can only reach the app they're visiting, so the 
 
 1. Alice gets a new Sprite. It installs Chromium, then its network is locked so it can only reach your app.
 2. Bob's Sprite is forked from Alice's checkpoint before she does anything. They start identical and share nothing after.
-3. Alice signs up, saves a private note with a random word in it, and checks she can read it back. Bob does the same with his own.
+3. Alice signs up, with a code from her own inbox if the app asks for one. She saves a private note with a random word in it and checks she can read it back. Bob does the same with his own.
 4. Bob tries her link, her id and every request her page made, signed in as himself. Then somebody with no account tries the same.
 5. Every check is `leaked`, `held` or `unfinished`. If he gets stuck it's unfinished, never a pass. He'll never say your app is safe, only that he couldn't get in this time.
 6. Both Sprites are deleted.
@@ -82,6 +82,7 @@ All keys stay with Fly. The Sprite only ever calls the connector gateway. Every 
 - **Pinecone**: his memory
 - **Nous Research** (custom API connector): the model he talks with
 - **GitHub**: his issues
+- **AgentMail**: a real inbox each for Alice and Bob, made for one visit and deleted after it. If your app emails a code or a link before it lets anybody in, plain code finds it in the email and uses it. The email never goes to an AI and the code is never written down. The free plan's three inboxes are enough, he needs two at a time
 - **Box**: a plain report of every visit, in a "Nosy Bob" folder. If Box is unreachable the reports wait and go up later
 - **Deepgram**: his voice, when you ask him to read you the note
 
@@ -109,7 +110,7 @@ npm test
 
 ## Limits
 
-- Emailed codes, CAPTCHAs and Google-only sign-in stop him, and he says so.
+- CAPTCHAs and Google-only sign-in stop him, and he says so. So does an emailed link that goes to another site, because his computer can only reach your app.
 - If your app keeps its data on another host (a Supabase project, say), his locked network can't reach it yet.
 - A visit takes about 80 seconds, and 45 of those are setting up two browsers.
 - He knows the "someone else can read it" kind of bug. He doesn't look for others.

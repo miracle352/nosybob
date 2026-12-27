@@ -122,3 +122,60 @@ export const guide = async q => {
     i = q.view.items.find(i => i.kind !== 'box' && want.test(i.label));
   return i ? { do: 'click', n: i.n } : { do: 'stuck' };
 };
+
+/** AgentMail with nobody behind it. `deliver` is what an app's mail server would do. */
+export async function pretendMail({ limit = 3, noDelete = false } = {}) {
+  const boxes = new Map(),
+    made = [];
+  let n = 0;
+  const srv = http.createServer(async (q, r) => {
+    let b = '';
+    for await (const c of q) b += c;
+    const out = (s, o) => {
+        r.writeHead(s, { 'content-type': 'application/json' });
+        r.end(o === undefined ? '' : JSON.stringify(o));
+      },
+      u = new URL(q.url, 'http://x'),
+      [, , , inbox, kind, id] = u.pathname.split('/').map(decodeURIComponent);
+    if (q.method === 'GET' && !inbox)
+      return out(200, { count: boxes.size, inboxes: [...boxes.keys()].map(inbox_id => ({ inbox_id, email: inbox_id })) });
+    if (q.method === 'POST' && !inbox) {
+      if (boxes.size >= limit) return out(403, { name: 'LimitExceededError', message: 'inbox limit reached' });
+      const email = `${JSON.parse(b).username}@agentmail.to`;
+      boxes.set(email, []);
+      made.push(email);
+      return out(200, { inbox_id: email, email });
+    }
+    const list = boxes.get(inbox);
+    if (!list) return out(404, { message: 'not found' });
+    if (q.method === 'DELETE' && !kind)
+      return noDelete ? out(403, { error: 'endpoint not supported by this connector' }) : (boxes.delete(inbox), out(204));
+    if (q.method === 'POST' && id === 'send') {
+      const m = JSON.parse(b);
+      for (const to of m.to) deliver(to, m);
+      return out(200, {});
+    }
+    if (id) {
+      const m = list.find(m => m.message_id === id);
+      return m ? out(200, m) : out(404, {});
+    }
+    // As on the real one: newest first, spam only if you ask, and no body, just a preview.
+    out(200, {
+      messages: [...list]
+        .reverse()
+        .filter(m => !m.spam || u.searchParams.get('include_spam') === 'true')
+        .map(({ text, html, ...m }) => ({ ...m, preview: (text ?? '').slice(0, 40) })),
+    });
+  });
+  const deliver = (to, m) => boxes.get(to)?.push({ message_id: `<${++n}=x@mail.example>`, ...m });
+  return {
+    url: await listen(srv),
+    boxes,
+    made,
+    deliver,
+    stop() {
+      srv.close();
+      srv.closeAllConnections();
+    },
+  };
+}

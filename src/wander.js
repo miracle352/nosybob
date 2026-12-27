@@ -19,9 +19,37 @@ const pick = (v, ...rx) => {
   }
 };
 
+// Boxes that want the code from an email: one box, or one for each digit.
+const codeBoxes = v => {
+  const boxes = usable(v).filter(i => i.kind === 'box' && !['password', 'email', 'long'].includes(i.type)),
+    split = boxes.filter(i => i.one);
+  if (split.length >= 4) return split;
+  const named = boxes.find(
+    i =>
+      i.otp ||
+      (/\b(code|otp|pin|passcode|one.?time|verification)\b/i.test(i.label) &&
+        !/promo|coupon|invit|refer|zip|post|country|discount/i.test(i.label)),
+  );
+  return named ? [named] : v.post && boxes.length === 1 ? boxes : [];
+};
+
 export class Person2 {
-  constructor(name, who, send, brain, tell = () => {}, lessons) {
-    Object.assign(this, { name, who, send, brain, tell, lessons, asked: 0, recalled: 0, steps: [], tips: [], used: new Map() });
+  constructor(name, who, send, brain, tell = () => {}, lessons, mail) {
+    Object.assign(this, {
+      name,
+      who,
+      send,
+      brain,
+      tell,
+      lessons,
+      mail,
+      asked: 0,
+      letters: 0,
+      recalled: 0,
+      steps: [],
+      tips: [],
+      used: new Map(),
+    });
   }
   step(s) {
     this.steps.push(s);
@@ -91,10 +119,31 @@ export class Person2 {
   async join({ email, password }) {
     const ways = { email, password, name: this.name };
     let v = await this.do('open', { url: '/' }),
-      sent = 0;
-    for (let i = 0; i < 12; i++) {
+      sent = 0,
+      back = 0;
+    for (let i = 0; i < 16; i++) {
       const pw = has(v, 'password');
-      if (sent && !pw.length) return true;
+      // The app may want proof that the email address is real before it lets anybody in.
+      if (sent && !pw.length) {
+        const boxes = codeBoxes(v),
+          inside = usable(v).some(i => RX.add.test(i.label)) || v.items.some(i => /log ?out|sign ?out/i.test(i.label));
+        if (!boxes.length && (!v.post || inside)) return true;
+        if (this.letters >= 2) throw new Error('the app did not accept what was in the email');
+        v = await this.confirm(boxes);
+        continue;
+      }
+      // Confirmed, and now it wants them to sign in with the account they just made.
+      if (this.letters && pw.length === 1 && back++ < 2) {
+        for (const b of usable(v).filter(i => i.kind === 'box'))
+          await this.do('fill', { n: b.n, value: b.type === 'password' ? password : email });
+        const b =
+          pick({ items: usable(v).filter(i => i.kind === 'button') }, RX.login, RX.go) ??
+          has(v, undefined).find(i => i.kind === 'button');
+        if (b) {
+          v = await this.click(b);
+          continue;
+        }
+      }
       const signin = pw.length === 1 && pick(v, RX.join) && !usable(v).some(i => i.kind === 'button' && RX.join.test(i.label));
       if (pw.length && !signin && sent < 2) {
         for (const b of usable(v).filter(i => i.kind === 'box' && !RX.search.test(i.label)))
@@ -131,12 +180,48 @@ export class Person2 {
         v = await this.click(next);
         continue;
       }
+      // No password anywhere: just an email box. That's an app that emails you every time.
+      const only = !pw.length && !sent && this.mail && has(v, 'email')[0],
+        send =
+          only && pick({ items: usable(v).filter(i => i.kind === 'button') }, RX.go, RX.login, /\b(send|e-?mail|code|link)\b/i);
+      if (send) {
+        await this.do('fill', { n: only.n, value: email });
+        sent++;
+        v = await this.click(send);
+        continue;
+      }
       const a = await this.think('Create a new account', v, ways);
       if (!a) return false;
       if (a.do === 'click' && pw.length) sent++;
       v = await this.act(a, v, ways);
     }
     return false;
+  }
+  /** Waits for the email, then types in the code or opens the link. What was in it is never written down anywhere. */
+  async confirm(boxes) {
+    if (!this.mail)
+      throw new Error(
+        `the app emailed ${boxes.length ? 'a code' : 'a link'}, and ${this.name} has no inbox. Connect AgentMail and he will`,
+      );
+    this.letters++;
+    this.tell({ type: 'mail', who: this.who, what: 'waiting' });
+    const got = await this.mail.next(this.who);
+    if (got.none && got.elsewhere)
+      throw new Error(`the link in the email goes to ${got.elsewhere}, and ${this.name}'s computer can only reach the app`);
+    if (got.none) throw new Error('the app said it sent an email, and it never came');
+    if (boxes.length && got.code) {
+      this.tell({ type: 'mail', who: this.who, what: 'code' });
+      if (boxes.length > 1) for (const [i, b] of boxes.entries()) await this.do('fill', { n: b.n, value: got.code[i] ?? '' });
+      else await this.do('fill', { n: boxes[0].n, value: got.code });
+      const v = await this.do('look');
+      if (!codeBoxes(v).length) return v; // it moved on by itself
+      const buttons = usable(v).filter(i => i.kind === 'button' && !/again|resend|back|change/i.test(i.label)),
+        b = pick({ items: buttons }, /\b(verify|confirm|continue|submit|next|done|finish)\b/i, RX.go, RX.login) ?? buttons[0];
+      return b ? this.click(b) : v;
+    }
+    if (!got.link) throw new Error('the email had no code or link we could use');
+    this.tell({ type: 'mail', who: this.who, what: 'link' });
+    return this.do('open', { url: got.link });
   }
   async write(word) {
     const text = `private note ${word}`,

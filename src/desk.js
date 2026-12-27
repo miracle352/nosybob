@@ -12,6 +12,7 @@ export function makeDesk({
   owner,
   memory,
   voice,
+  mail,
   talkFile,
   io,
   check,
@@ -75,7 +76,7 @@ export function makeDesk({
           apps: apps(isOwner).map(a => regulars.desk(a, isOwner)),
           talk: isOwner ? talk.slice(-30) : [],
           told: isOwner ? owner.all.slice(-20).reverse() : [],
-          can: { chat: !!bob.model, remember: !!memory, speak: !!voice, go: !!runs.start },
+          can: { chat: !!bob.model, remember: !!memory, speak: !!voice, go: !!runs.start, mail: !!mail },
           on: runs.now?.regular ?? null,
         });
       if (method === 'POST' && what === 'in') {

@@ -204,11 +204,18 @@ export class Eyes {
               ].find(x => x?.trim()),
             ),
             required: e.required || undefined,
+            one: (kind === 'box' && e.maxLength === 1) || undefined,
+            otp: e.autocomplete === 'one-time-code' || undefined,
             away: (tag === 'a' && e.origin !== location.origin) || undefined,
           });
           if (n >= 80) break;
         }
-        return { url: location.href, title: tidy(document.title), items: out };
+        // Does this page say it has just sent an email?
+        const post =
+          /(check|open) your (e-?mail|inbox)|\b(sent|e-?mailed|mailed)\b.{0,40}\b(code|link|e-?mail)\b|(enter|type).{0,24}\bcode\b|(verify|confirm) your e-?mail/i.test(
+            document.body.innerText,
+          );
+        return { url: location.href, title: tidy(document.title), items: out, ...(post && { post }) };
       });
     try {
       return await see();

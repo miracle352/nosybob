@@ -5,7 +5,7 @@ const path = u => {
   const x = new URL(u);
   return x.pathname + x.search + (x.hash.length > 1 ? x.hash : '');
 };
-export async function explore({ origin, code, send, brain, lessons, tell = () => {} }) {
+export async function explore({ origin, code, send, brain, lessons, mail, tell = () => {} }) {
   if (!(await owns(origin, code))) throw new Error('owner code not found on this app');
   // Pictures are extras: if one fails, the run carries on.
   const secret = makeSecret('alice'),
@@ -29,8 +29,8 @@ export async function explore({ origin, code, send, brain, lessons, tell = () =>
       results.push(r);
       tell({ type: 'result', ...r });
     };
-  const alice = new Person2('Alice', 'alice', send, brain, tell, lessons),
-    bob = new Person2('Bob', 'bob', send, brain, tell, lessons),
+  const alice = new Person2('Alice', 'alice', send, brain, tell, lessons, mail),
+    bob = new Person2('Bob', 'bob', send, brain, tell, lessons, mail),
     out = () => ({
       origin,
       results,
@@ -51,7 +51,12 @@ export async function explore({ origin, code, send, brain, lessons, tell = () =>
     [bob, own],
   ])
     try {
-      if (!(await p.join({ email: `${makeSecret(p.name.toLowerCase())}@example.com`, password: makeSecret('Pw1!') }))) {
+      if (
+        !(await p.join({
+          email: mail?.address(p.who) ?? `${makeSecret(p.name.toLowerCase())}@example.com`,
+          password: makeSecret('Pw1!'),
+        }))
+      ) {
         add(`${p.name} signs up`, 'unfinished', 'could not find a way to make an account');
         return out();
       }

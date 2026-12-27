@@ -9,9 +9,11 @@ import { makeDesk } from './desk.js';
 import { explore } from './explore.js';
 import { makeFiler, makeTray } from './file.js';
 import { makeReporter } from './github.js';
+import { connectors } from './gateway.js';
 import { home } from './home.js';
 import { makeKeys } from './keys.js';
 import { makeLessons } from './lessons.js';
+import { makeMail } from './mail.js';
 import { makeMemory } from './memory.js';
 import { makeModel } from './model.js';
 import { Notes } from './note.js';
@@ -37,17 +39,15 @@ const {
 } = process.env;
 io.mkdirSync(DATA, { recursive: true });
 
-// Connectors. The gateway holds the keys, this Sprite never sees one.
-const links = await fetch(GATEWAY + '/list', { signal: AbortSignal.timeout(10_000) })
-  .then(r => r.json())
-  .then(l => Object.fromEntries(l.connections.map(c => [c.provider, `${GATEWAY}/${c.provider}/${c.id}`])))
-  .catch(e => (console.error('no connectors:', e.message), {}));
+const links = await connectors(GATEWAY);
 const brain = links.custom_api && makeBrain({ url: links.custom_api }),
   model = links.custom_api && makeModel({ url: links.custom_api });
 const memory = links.pinecone && makeMemory({ url: links.pinecone }),
   filer = links.box && makeFiler({ url: links.box }),
   voice = links.deepgram && makeVoice({ dir: `${DATA}/voice`, url: links.deepgram });
+const mail = links.agentmail && makeMail({ url: links.agentmail });
 memory?.open().catch(e => console.error(e.message));
+mail?.sweep().catch(e => console.error('mail:', e.message));
 
 // Alice and Bob's computers. This token can only touch Sprites named nb-...
 let token = '';
@@ -64,19 +64,26 @@ const STAGES = {
 };
 const start =
   fly &&
-  (({ origin, code, run, tell }) => {
+  (async ({ origin, code, run, tell }) => {
     // Lessons from the owner's apps are kept. A stranger's app could teach him nonsense, so those are only used for that run.
     const lessons = makeLessons({
       memory,
       keep: !!run.regular && !!(regulars.get(run.regular)?.mine || regulars.get(run.regular)?.owner),
       open: run.practice,
     });
-    return withBrowsers(
-      fly,
-      origin,
-      send => explore({ origin, code, send, brain, lessons, tell }),
-      m => tell({ type: 'stage', name: STAGES[m] ?? m }),
-    );
+    // The practice apps never send email, so they don't use up inboxes.
+    const post =
+      mail && !run.practice ? await mail.open(origin).catch(e => (console.error('mail:', e.message), undefined)) : undefined;
+    try {
+      return await withBrowsers(
+        fly,
+        origin,
+        send => explore({ origin, code, send, brain, lessons, mail: post, tell }),
+        m => tell({ type: 'stage', name: STAGES[m] ?? m }),
+      );
+    } finally {
+      await post?.close();
+    }
   });
 
 // Extras after a run. If one of them is down the run still counts, and we say nothing we didn't do.
@@ -138,6 +145,7 @@ const desk = makeDesk({
   owner,
   memory,
   voice,
+  mail,
   talkFile: `${DATA}/talk.json`,
   io,
   check: safeOrigin,

@@ -2,10 +2,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { diary } from '../demo/diary.js';
-import { pretendModel, pretendPinecone } from '../demo/pretend.js';
+import { pretendMail, pretendModel, pretendPinecone } from '../demo/pretend.js';
 import { makeTicket } from '../src/keys.js';
 import { fakeFly } from './fake-fly.js';
 
@@ -17,6 +17,7 @@ test('a whole night on the real start-up file, and the desk the morning after', 
   const dir = mkdtempSync('/tmp/main-'),
     fly = fakeFly(),
     pine = await pretendPinecone(),
+    post = await pretendMail(),
     app = diary({ code: 'demo' });
   const model = await pretendModel(m =>
     /morning/.test(m[0].content)
@@ -24,7 +25,7 @@ test('a whole night on the real start-up file, and the desk the morning after', 
       : '{"say":"Ask me about the diary."}',
   );
   // The gateway hands each call to the right service, like Fly's does.
-  const to = { pinecone: pine.url, custom_api: model.url };
+  const to = { pinecone: pine.url, custom_api: model.url, agentmail: post.url };
   const gateway = http.createServer(async (q, r) => {
     if (q.url === '/list')
       return r.end(JSON.stringify({ connections: Object.keys(to).map(provider => ({ provider, id: 'x1' })) }));
@@ -62,14 +63,14 @@ test('a whole night on the real start-up file, and the desk the morning after', 
       night = async method =>
         (await fetch(base + 'nightly', { method, headers: { 'x-night': readFileSync(`${dir}/nightkey`, 'utf8') } })).json();
     for (let i = 0; !said.includes('home on') && i < 100; i++) await new Promise(r => setTimeout(r, 100));
-    assert.match(said, /runs on\. connectors: pinecone, custom_api/);
+    assert.match(said, /runs on\. connectors: pinecone, custom_api, agentmail/);
     await night('POST');
     while ((await night('GET')).busy) await new Promise(r => setTimeout(r, 300));
     const guest = await (await fetch(base + 'desk')).json();
     assert.equal(guest.apps[0].nights[0].verdict, 'leaked', said);
     assert.equal(guest.note.by, 'bob', said);
     assert.match(guest.note.text, /got into Dear Diary/);
-    assert.deepEqual(guest.can, { chat: true, remember: true, speak: false, go: true });
+    assert.deepEqual(guest.can, { chat: true, remember: true, speak: false, go: true, mail: true });
     assert.equal(pine.shelves.nights.size, 1);
     const cookie = (
       await fetch(base + 'desk/in', {
@@ -81,6 +82,11 @@ test('a whole night on the real start-up file, and the desk the morning after', 
       .get('set-cookie')
       .split(';')[0];
     assert.equal((await (await fetch(base + 'desk', { headers: { cookie } })).json()).name, 'Ada');
+    const checked = await new Promise(r =>
+      execFile(process.execPath, [new URL('../src/mailcheck.js', import.meta.url).pathname], { env }, (e, out) => r(out)),
+    );
+    assert.match(checked, /^ok\. He got an email/);
+    assert.equal(post.boxes.size, 0);
     assert.equal(fly.sprites.size, 0, 'nothing left running');
     assert.doesNotMatch(said, /Error|undefined/);
   } finally {
@@ -90,6 +96,7 @@ test('a whole night on the real start-up file, and the desk the morning after', 
       s.closeAllConnections();
     }
     pine.stop();
+    post.stop();
     model.stop();
     fly.done();
   }
