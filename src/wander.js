@@ -66,17 +66,22 @@ export class Person2 {
       known = await this.remember(goal, items, ways);
     if (known?.move) return known.move;
     if (!this.brain || this.asked >= 8) return null;
-    this.asked++;
-    this.tell({ type: 'think', who: this.who, text: goal });
-    const a = await this.brain({
-      goal,
-      view: { title: view.title, items },
-      done: this.steps.slice(-6).map(hide),
-      ways,
-      hints: known?.hints,
-    }).catch(() => null);
-    const i = a && items.find(i => i.n === a.n);
-    if (!i || !['click', 'fill'].includes(a.do) || (a.do === 'fill' && !(a.with in ways))) return null;
+    let a, i;
+    // Models give up too easily. One that says "stuck", or points at nothing, gets asked once more.
+    for (let go = 0; go < 2 && !i && this.asked < 8; go++) {
+      this.asked++;
+      this.tell({ type: 'think', who: this.who, text: goal });
+      a = await this.brain({
+        goal,
+        view: { title: view.title, items },
+        done: this.steps.slice(-6).map(hide),
+        ways,
+        hints: known?.hints,
+        again: go > 0,
+      }).catch(() => null);
+      i = a && (a.do === 'click' || (a.do === 'fill' && a.with in ways)) ? items.find(i => i.n === a.n) : undefined;
+    }
+    if (!i) return null;
     this.tips.push({ goal, do: a.do, label: i.label.slice(0, 60), ...(a.do === 'fill' && { with: a.with }) });
     return a;
   }
@@ -246,7 +251,10 @@ export class Person2 {
           if (this.steps.filter(s => s === `click "${b.label}"`).length < 2) continue;
         }
       }
-      const next = !boxes.length && pick(v, RX.add);
+      // A page with one button and nothing to type in: whatever it's called, that's the one.
+      const only = usable(v).filter(i => i.kind === 'button'),
+        next =
+          !boxes.length && (pick(v, RX.add) ?? (only.length === 1 && !/log|sign/i.test(only[0].label) ? only[0] : undefined));
       if (next && this.steps.filter(s => s === `click "${next.label}"`).length < 3) {
         v = await this.click(next);
         continue;

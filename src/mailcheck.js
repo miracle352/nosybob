@@ -21,5 +21,10 @@ else
       await mail.sweep();
     }
   } catch (e) {
-    console.log(e.message);
+    const missing = /'(\w+)' permission/.exec(e.message)?.[1];
+    console.log(
+      /missing_permission/.test(e.message)
+        ? `connected, but this API key may not ${missing ? `do "${missing}"` : 'do that'}. Make a key with full access for the whole account, not inside one inbox`
+        : e.message,
+    );
   }

@@ -71,9 +71,18 @@ test('helpdesk: Alice asks, Bob reads her note, and the next night nobody has to
     first = await go(helpdesk({ code: 'c' }), guide([]), lessons),
     next = await go(helpdesk({ code: 'c' }), guide([]), lessons);
   assert.equal(verdict(first.results), 'leaked', say(first));
-  assert.equal(first.asked, 2);
-  assert.equal(first.recalled, 2);
+  assert.equal(first.asked, 1);
+  assert.equal(first.recalled, 1);
   assert.equal(verdict(next.results), 'leaked', say(next));
   assert.equal(next.asked, 0);
-  assert.equal(next.recalled, 4);
+  assert.equal(next.recalled, 2);
+});
+
+test('helpdesk, with an AI that gives up: the only button still gets pressed', { skip }, async () => {
+  let shy = 0;
+  const brain = async q => (q.again ? real(q) : (shy++, { do: 'stuck' })), // says "stuck" first, every time
+    o = await go(helpdesk({ code: 'c' }), brain, makeLessons());
+  assert.equal(verdict(o.results), 'leaked', say(o));
+  assert.equal(shy, 1);
+  assert.equal(o.asked, 2);
 });

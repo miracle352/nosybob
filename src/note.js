@@ -49,15 +49,23 @@ export function plainNote(f) {
   return said.join(' ');
 }
 
-/** Is what the AI wrote still what happened? If not, you get the plain one. */
-export function holds(text, f) {
-  if (typeof text !== 'string' || text.length < 20 || text.length > 900) return false;
-  if (/\b(safe|secure|secured|protected|guarantee\w*|bulletproof)\b/i.test(text)) return false; // he never promises that
-  if (f.some(x => ['leaked', 'unfinished'].includes(x.result) && !text.includes(x.app))) return false; // he can't leave bad news out
-  const real = new Set(JSON.stringify(f).match(/\d+/g) ?? []);
-  if ((text.match(/\d+/g) ?? []).some(n => !real.has(n) && +n > f.length)) return false; // no made-up numbers
+const PROMISE = /\b(safe|secure|secured|protected|guarantee\w*|bulletproof)\b/i,
+  HEDGE = /\b(not|never|can't|cannot|isn't|doesn't|won't|promise)\b/i,
+  sentences = text => text.replace(/\u2019/g, "'").split(/(?<=[.!?])\s+/);
+
+/** What's wrong with what the AI wrote, in words it can act on. Nothing wrong: null. */
+export function fault(text, f) {
+  if (typeof text !== 'string' || text.length < 20) return 'it was empty';
+  if (text.length > 900) return 'it was too long';
+  const promise = sentences(text).find(s => PROMISE.test(s) && !HEDGE.test(s));
+  if (promise) return `"${promise}" promises something you can't know`;
+  const missing = f.filter(x => ['leaked', 'unfinished'].includes(x.result) && !text.includes(x.app)).map(x => x.app);
+  if (missing.length) return `it left out ${list(missing)}`;
+  const real = new Set(JSON.stringify(f).match(/\d+/g) ?? []),
+    invented = (text.match(/\d+/g) ?? []).find(n => !real.has(n) && +n > f.length);
+  if (invented) return `the number ${invented} isn't in the facts`;
   // A sentence about an app that held can't say he got in.
-  for (const s of text.split(/(?<=[.!?])\s+/))
+  for (const s of sentences(text))
     for (const x of f)
       if (
         x.result === 'held' &&
@@ -65,9 +73,10 @@ export function holds(text, f) {
         !f.some(y => y.result === 'leaked' && s.includes(y.app)) &&
         /\b(I got in|leak(s|ing)|wide open|still open)\b/i.test(s)
       )
-        return false;
-  return true;
+        return `"${s}" says you got into ${x.app}, and you didn't`;
+  return null;
 }
+export const holds = (text, f) => !fault(text, f);
 
 export class Notes {
   constructor({ file, regulars, write }) {
@@ -91,11 +100,14 @@ export class Notes {
       by = 'code';
     if (this.write && f.length)
       try {
-        const t = (await this.write(f, forOwner)).trim();
-        if (holds(t, f)) {
-          text = t;
-          by = 'bob';
-        } else console.error('note: the AI strayed from the facts, using the plain one');
+        // If code finds something wrong, he hears what it was and gets one more go.
+        let wrong, last;
+        for (let go = 0; go < 2 && by === 'code'; go++) {
+          last = (await this.write(f, forOwner, wrong && { last, wrong })).trim();
+          wrong = fault(last, f);
+          if (!wrong) [text, by] = [last, 'bob'];
+          else console.error(`note: ${go ? 'using the plain one' : 'asking again'}, because ${wrong}`);
+        }
       } catch (e) {
         console.error('note:', e.message);
       }

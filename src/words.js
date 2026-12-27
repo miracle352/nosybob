@@ -1,6 +1,6 @@
 // Bob's way with words. He gets the facts and may only rearrange them. note.js checks the result.
 // What the owner told him in private only goes into the owner's own note.
-export const noteWriter = (model, owner) => async (facts, forOwner) =>
+export const noteWriter = (model, owner) => async (facts, forOwner, retry) =>
   model(
     [
       {
@@ -11,6 +11,12 @@ Say what changed first. Name every app that leaked or where you got lost. End wi
 Use only the facts below. Never call anything safe or secure. "held" means you couldn't get in this time. "unfinished" is never a pass.${forOwner && owner.all.length ? ` What they told you before: ${JSON.stringify(owner.all.slice(-10).map(x => x.body))}` : ''}`,
       },
       { role: 'user', content: JSON.stringify(facts) },
+      ...(retry
+        ? [
+            { role: 'assistant', content: retry.last },
+            { role: 'user', content: `That can't go out: ${retry.wrong}. Write it again, the note only.` },
+          ]
+        : []),
     ],
     { max: 300, temperature: 0.4 },
   );

@@ -269,3 +269,34 @@ test('reads JSON out of chatter', () => {
   assert.deepEqual(firstJson('Sure! {not json} {"say":"a } b","x":{"y":1}} bye'), { say: 'a } b', x: { y: 1 } });
   assert.equal(firstJson('nothing'), null);
 });
+
+test('a note with something wrong in it gets one more go, and is told why', async () => {
+  const f = [
+      { app: 'Pinboard', result: 'leaked', news: 'still', days_open: 1 },
+      { app: 'Vault', result: 'held', news: 'fine', days_open: 0 },
+    ],
+    good = "Pinboard is still open, so start there. I couldn't get into Vault, which is not the same as safe.",
+    all = f.map((x, i) => ({
+      id: String(i),
+      mine: true,
+      name: x.app,
+      nights: [{ run: 'r', at: new Date().toISOString(), verdict: x.result, news: x.news, leaks: [], found: [] }],
+    })),
+    regulars = { all, title: a => a.name, desk: a => ({ title: a.name, days: 1, issueOpen: false }) };
+  const go = async answers => {
+    const heard = [],
+      n = new Notes({
+        file: io.mkdtempSync('/tmp/note-') + '/n.json',
+        regulars,
+        write: async (facts, own, retry) => (heard.push(retry?.wrong), answers.shift()),
+      });
+    await n.leave();
+    return { ...n.last.everyone, heard };
+  };
+  assert.ok(holds(good, f), 'saying it is not a promise is allowed');
+  const a = await go(['A quiet night. I could not get into Vault at all.', good]);
+  assert.equal(a.by, 'bob');
+  assert.equal(a.text, good);
+  assert.match(a.heard[1], /left out Pinboard/);
+  assert.equal((await go(['Vault is secure. Pinboard is open.', 'Vault is secure. Pinboard is open.'])).by, 'code');
+});

@@ -6,6 +6,7 @@ import { codeIn, linksIn, words } from './letters.js';
 const OURS = /^nb-(alice|bob)-[0-9a-f]{8}@/;
 
 export function makeMail({ url, pause = 2500, patience = 75_000 }) {
+  let ready = false;
   async function call(method, path, body) {
     const r = await fetch(url + '/v0' + path, {
         method,
@@ -81,6 +82,14 @@ export function makeMail({ url, pause = 2500, patience = 75_000 }) {
   async function sweep() {
     const { inboxes = [] } = await call('GET', '/inboxes?limit=100');
     for (const i of inboxes) if (OURS.test(i.email ?? i.inbox_id)) await remove(i.inbox_id);
+    ready = true;
   }
-  return { open, sweep };
+  return {
+    open,
+    sweep,
+    /** The key was good enough to look at the inboxes, so the desk may say he has some. */
+    get ready() {
+      return ready;
+    },
+  };
 }

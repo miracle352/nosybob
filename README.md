@@ -35,17 +35,17 @@ Alice hides a random word in a private note. If that word turns up in anything t
 The AI does the parts that need one:
 
 - **It talks.** Plain orders like "visit Pinboard" are understood by code. Anything else goes to a model that can only act through a few tools: look up an app, search his memory, go on a visit, write something down.
-- **It writes the morning note.** Code collects the facts, the model puts them in his words, and code reads the result again. If it left out a leak, made up a number or called something safe, you get the plain version instead.
-- **It asks the way.** If a button is called "Raise one" and the rules can't work out what it does, the model gets the labels on the buttons and picks one. It never sees the word.
+- **It writes the morning note.** Code collects the facts, the model puts them in his words, and code reads the result again. If it left out a leak, made up a number or called something safe, it hears why and gets one more go. After that you get the plain version.
+- **It asks the way.** If the choice is between "I'm new" and "Back again" and the rules can't work out which one makes an account, the model gets the labels on the buttons and picks one. It never sees the word.
 
 ## He learns
 
-The first night at Helpdesk used to cost four questions to the AI, two for Alice and two for Bob. Now Alice asks, and once it has worked she writes it down: *to create a new account, press "I'm new"*. Bob is right behind her, looks it up and walks in. The next night nobody asks at all.
+Helpdesk has odd buttons. It used to cost four questions to the AI every night, two for Alice and two for Bob. Now Alice asks once, and when it has worked she writes it down: *to create a new account, press "I'm new"*. Bob is right behind her, looks it up and walks in. The next night nobody asks at all.
 
 | Helpdesk | Asked the AI | Remembered |
 |---|---|---|
-| First night | 2 | 2 |
-| Every night after | 0 | 4 |
+| First night | 1 | 1 |
+| Every night after | 0 | 2 |
 
 Those numbers are from the test in `test/ground.test.js`. The live ones are on his desk, under Helpdesk.
 
