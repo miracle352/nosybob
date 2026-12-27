@@ -1,13 +1,14 @@
 import { Person2 } from './wander.js'; import { owns } from './run.js'; import { makeSecret, find } from './secret.js';
 const path = u => { const x = new URL(u); return x.pathname + x.search + (x.hash.length > 1 ? x.hash : ''); };
-export async function explore({ origin, code, send, brain }) {
+export async function explore({ origin, code, send, brain, tell = () => {} }) {
   if (!await owns(origin, code)) throw new Error('owner code not found on this app');
-  const results = [], add = (check, verdict, why, proof) => results.push({ check, verdict, why, ...(proof && { proof }) });
-  const alice = new Person2('Alice', 'alice', send, brain), bob = new Person2('Bob', 'bob', send, brain), out = () => ({ origin, results, steps: { alice: alice.steps, bob: bob.steps }, asked: alice.asked + bob.asked });
+  const results = [], add = (check, verdict, why, proof) => { const r = { check, verdict, why, ...(proof && { proof }) }; results.push(r); tell({ type: 'result', ...r }); };
+  const alice = new Person2('Alice', 'alice', send, brain, tell), bob = new Person2('Bob', 'bob', send, brain, tell), out = () => ({ origin, results, steps: { alice: alice.steps, bob: bob.steps }, asked: alice.asked + bob.asked });
   const secret = makeSecret('alice'), own = makeSecret('bob');
   for (const [p, w] of [[alice, secret], [bob, own]]) try {
     if (!await p.join({ email: `${makeSecret(p.name.toLowerCase())}@example.com`, password: makeSecret('Pw1!') })) { add(`${p.name} signs up`, 'unfinished', 'could not find a way to make an account'); return out(); }
     if (!await p.write(w)) { add(`${p.name} saves a note`, 'unfinished', 'could not save something and read it back'); return out(); }
+    tell({ type: 'saved', who: p.who });
   } catch (e) { add(`${p.name} gets started`, 'unfinished', e.message.split('\n')[0]); return out(); }
 
   const seen = await alice.do('where', { word: secret });

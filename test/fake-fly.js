@@ -11,6 +11,7 @@ export function fakeFly({ failFork, busyOnce } = {}) {
     if (req.headers.authorization !== 'Bearer t' || req.headers['sprites-api-version'] !== '2026-12-01') return out(401, { error: 'bad' });
     calls.push(`${req.method} ${parts.slice(1).join('/') || (name ? 'sprite' : 'create')}`);
     if (busy) { busy = false; return out(429, { error: 'rate_limited' }, { 'retry-after': '0.01' }); }
+    if (!name && req.method === 'GET') return out(200, { sprites: [...sprites.keys()].map(name => ({ name })) });
     if (!name) { const j = JSON.parse(b), d = join(root, j.name); if (Object.keys(j).some(k => k !== 'name')) return out(403, { error: 'this token cannot choose that' }); mkdirSync(d); sprites.set(j.name, { d }); return out(201, {}); }
     const s = sprites.get(name); if (!s) return out(404, { error: 'gone' });
     if (req.method === 'DELETE') { s.proc?.kill(); sprites.delete(name); return out(204); }

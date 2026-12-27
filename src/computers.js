@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'; import { randomBytes } from 'node:crypto';
 import { Person } from './person.js';
 const HANDS = '/home/sprite/.nosybob/hands.mjs';
-const pair = () => { const tag = randomBytes(4).toString('hex'); return { alice: `nosybob-alice-${tag}`, bob: `nosybob-bob-${tag}` }; };
+const pair = () => { const tag = randomBytes(4).toString('hex'); return { alice: `nb-alice-${tag}`, bob: `nb-bob-${tag}` }; };
 /* Alice gets a new Sprite that can reach the app and nothing else.
    Bob is forked from it before Alice does anything, so the two start out identical. Both are deleted at the end. */
 async function twoSprites(fly, origin, prepare, fn) {
@@ -44,3 +44,6 @@ export const withBrowsers = (fly, origin, fn, say = () => {}) => twoSprites(fly,
   // Alice moves on her Sprite. Bob and the stranger move on Bob's.
   return fn(async cmd => { const a = JSON.parse(await fly.exec(cmd.who === 'alice' ? names.alice : names.bob, ['node', `${DIR}/ask.js`, JSON.stringify(cmd)], { timeout_ms: 90_000 })); if (a.error) throw new Error(a.error); return a.ok; });
 });
+
+// Anything a crash left behind. The token can only see names starting with nb-, so it can't reach the Sprite it lives on.
+export async function sweep(fly) { for (const n of await fly.names('nb-')) if (/^nb-(alice|bob)-[0-9a-f]{8}$/.test(n)) await fly.remove(n).catch(() => {}); }

@@ -7,15 +7,16 @@ const has = (v, t) => usable(v).filter(i => i.type === t);
 const pick = (v, ...rx) => { for (const r of rx) { const i = usable(v).find(i => ['button', 'link'].includes(i.kind) && r.test(i.label)); if (i) return i; } };
 
 export class Person2 {
-  constructor(name, who, send, brain) { Object.assign(this, { name, who, send, brain, asked: 0, steps: [] }); }
+  constructor(name, who, send, brain, tell = () => {}) { Object.assign(this, { name, who, send, brain, tell, asked: 0, steps: [] }); }
+  step(s) { this.steps.push(s); this.tell({ type: 'step', who: this.who, text: hide(s) }); }
   do = (op, more = {}) => this.send({ who: this.who, op, ...more });
-  async click(i) { this.steps.push(`click "${i.label}"`); return this.do('click', { n: i.n }); }
+  async click(i) { this.step(`click "${i.label}"`); return this.do('click', { n: i.n }); }
   async think(goal, view, ways) {
     if (!this.brain || this.asked >= 8) return null;
-    this.asked++; const a = await this.brain({ goal, view: { title: view.title, items: usable(view).map(i => ({ ...i, label: hide(i.label) })) }, done: this.steps.slice(-6).map(hide), ways }).catch(() => null);
+    this.asked++; this.tell({ type: 'think', who: this.who, text: goal }); const a = await this.brain({ goal, view: { title: view.title, items: usable(view).map(i => ({ ...i, label: hide(i.label) })) }, done: this.steps.slice(-6).map(hide), ways }).catch(() => null);
     return a && usable(view).some(i => i.n === a.n) && ['click', 'fill'].includes(a.do) && (a.do === 'click' || a.with in ways) ? a : null;
   }
-  async act(a, view, ways) { const i = view.items.find(i => i.n === a.n); if (a.do === 'click') return this.click(i); this.steps.push(`fill "${i.label}" with ${a.with}`); await this.do('fill', { n: a.n, value: ways[a.with] }); return this.do('look'); }
+  async act(a, view, ways) { const i = view.items.find(i => i.n === a.n); if (a.do === 'click') return this.click(i); this.step(`fill "${i.label}" with ${a.with}`); await this.do('fill', { n: a.n, value: ways[a.with] }); return this.do('look'); }
 
   async join({ email, password }) {
     const ways = { email, password, name: this.name }; let v = await this.do('open', { url: '/' }), sent = 0;

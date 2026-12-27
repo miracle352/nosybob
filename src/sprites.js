@@ -20,6 +20,7 @@ export class Sprites {
   at = (name, rest = '') => `/${encodeURIComponent(name)}${rest}`;
   create = name => this.call('POST', '', { name });   // a token limited by name may not choose anything else
   service = (name, id, process) => this.call('PUT', this.at(name, `/services/${id}`), { process, restart: 'always' });
+  names = async prefix => { const r = (await this.call('GET', `?prefix=${encodeURIComponent(prefix)}`))[0]; return (r?.sprites ?? r?.data ?? []).map(s => s.name).filter(n => n?.startsWith(prefix)); };
   remove = name => this.call('DELETE', this.at(name));
   write = (name, path, data) => this.call('PUT', this.at(name, `/fs/write?path=${encodeURIComponent(path)}&mkdirParents=true`), data, { raw: true });
   allowOnly = (name, domain) => this.call('POST', this.at(name, '/policy/network'), { rules: [{ action: 'allow', domain }] });
