@@ -20,7 +20,7 @@ const STACKS = {
   Supabase: {
     link: 'Turn on row level security for the table and add a select policy: using (auth.uid() = user_id). With it off, anyone holding the public key can ask for any row.',
     door: 'Turn on row level security and give the select policy "to authenticated". A table with it off answers people who are not signed in.',
-    list: 'Turn on row level security with using (auth.uid() = user_id). Then even a plain select() only returns that person\'s rows.',
+    list: "Turn on row level security with using (auth.uid() = user_id). Then even a plain select() only returns that person's rows.",
   },
   Firebase: {
     link: 'In your Firestore rules: allow read: if request.auth != null && resource.data.uid == request.auth.uid;',
@@ -56,11 +56,18 @@ const STACKS = {
   },
 };
 
-const doc = (kind, stack, fix) => ({ _id: `${kind}-${stack.toLowerCase().replace(/\W/g, '')}`, kind, stack, body: `${stack === 'any' ? 'Any app' : stack}. ${LEAKS[kind]}`, fix });
+const doc = (kind, stack, fix) => ({
+  _id: `${kind}-${stack.toLowerCase().replace(/\W/g, '')}`,
+  kind,
+  stack,
+  body: `${stack === 'any' ? 'Any app' : stack}. ${LEAKS[kind]}`,
+  fix,
+});
 export const FIXES = [
   ...Object.entries(ANY).map(([kind, fix]) => doc(kind, 'any', fix)),
   ...Object.entries(STACKS).flatMap(([stack, kinds]) => Object.entries(kinds).map(([kind, fix]) => doc(kind, stack, fix))),
 ];
 
 /** The fix we'd give without asking anybody: used when Pinecone is off, and to check what it says. */
-export const fixFor = (kind, stack) => FIXES.find(f => f.kind === kind && f.stack === stack) ?? FIXES.find(f => f.kind === kind && f.stack === 'any');
+export const fixFor = (kind, stack) =>
+  FIXES.find(f => f.kind === kind && f.stack === stack) ?? FIXES.find(f => f.kind === kind && f.stack === 'any');

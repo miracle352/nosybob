@@ -23,45 +23,135 @@ import { Sprites } from './sprites.js';
 import { makeVoice } from './voice.js';
 import { noteWriter } from './words.js';
 
-const { PORT = 8080, DATA = '/home/sprite/data', PRACTICE, CODE = 'demo', GATEWAY = 'http://sprite.internal/v1/gateway', REPO, SITE, GROUND_URL, OWNER = '' } = process.env;
+const {
+  PORT = 8080,
+  DATA = '/home/sprite/data',
+  PRACTICE,
+  CODE = 'demo',
+  GATEWAY = 'http://sprite.internal/v1/gateway',
+  REPO,
+  SITE,
+  GROUND_URL,
+  OWNER = '',
+  SPRITES_API,
+} = process.env;
 io.mkdirSync(DATA, { recursive: true });
 
 // Connectors. The gateway holds the keys, this Sprite never sees one.
-const links = await fetch(GATEWAY + '/list', { signal: AbortSignal.timeout(10_000) }).then(r => r.json())
-  .then(l => Object.fromEntries(l.connections.map(c => [c.provider, `${GATEWAY}/${c.provider}/${c.id}`]))).catch(e => (console.error('no connectors:', e.message), {}));
-const brain = links.custom_api && makeBrain({ url: links.custom_api }), model = links.custom_api && makeModel({ url: links.custom_api });
-const memory = links.pinecone && makeMemory({ url: links.pinecone }), filer = links.box && makeFiler({ url: links.box }), voice = links.deepgram && makeVoice({ dir: `${DATA}/voice`, url: links.deepgram });
+const links = await fetch(GATEWAY + '/list', { signal: AbortSignal.timeout(10_000) })
+  .then(r => r.json())
+  .then(l => Object.fromEntries(l.connections.map(c => [c.provider, `${GATEWAY}/${c.provider}/${c.id}`])))
+  .catch(e => (console.error('no connectors:', e.message), {}));
+const brain = links.custom_api && makeBrain({ url: links.custom_api }),
+  model = links.custom_api && makeModel({ url: links.custom_api });
+const memory = links.pinecone && makeMemory({ url: links.pinecone }),
+  filer = links.box && makeFiler({ url: links.box }),
+  voice = links.deepgram && makeVoice({ dir: `${DATA}/voice`, url: links.deepgram });
 memory?.open().catch(e => console.error(e.message));
 
 // Alice and Bob's computers. This token can only touch Sprites named nb-...
-let token = ''; try { token = io.readFileSync(`${DATA}/token`, 'utf8').replace(/[^\x21-\x7e]/g, ''); } catch {}
-const fly = token && new Sprites({ token }); if (fly) await sweep(fly).catch(e => console.error('sweep:', e.message));
-const STAGES = { 'Alice has a computer': 'computer', 'Installing a browser': 'installing', 'Alice has a browser': 'browser', 'Bob has the same one': 'forked' };
-const start = fly && (({ origin, code, run, tell }) => {
-  // Lessons from the owner's apps are kept. A stranger's app could teach him nonsense, so those are only used for that run.
-  const lessons = makeLessons({ memory, keep: !!run.regular && !!(regulars.get(run.regular)?.mine || regulars.get(run.regular)?.owner), open: run.practice });
-  return withBrowsers(fly, origin, send => explore({ origin, code, send, brain, lessons, tell }), m => tell({ type: 'stage', name: STAGES[m] ?? m }));
-});
+let token = '';
+try {
+  token = io.readFileSync(`${DATA}/token`, 'utf8').replace(/[^\x21-\x7e]/g, '');
+} catch {}
+const fly = token && new Sprites({ token, ...(SPRITES_API && { base: SPRITES_API }) });
+if (fly) await sweep(fly).catch(e => console.error('sweep:', e.message));
+const STAGES = {
+  'Alice has a computer': 'computer',
+  'Installing a browser': 'installing',
+  'Alice has a browser': 'browser',
+  'Bob has the same one': 'forked',
+};
+const start =
+  fly &&
+  (({ origin, code, run, tell }) => {
+    // Lessons from the owner's apps are kept. A stranger's app could teach him nonsense, so those are only used for that run.
+    const lessons = makeLessons({
+      memory,
+      keep: !!run.regular && !!(regulars.get(run.regular)?.mine || regulars.get(run.regular)?.owner),
+      open: run.practice,
+    });
+    return withBrowsers(
+      fly,
+      origin,
+      send => explore({ origin, code, send, brain, lessons, tell }),
+      m => tell({ type: 'stage', name: STAGES[m] ?? m }),
+    );
+  });
 
 // Extras after a run. If one of them is down the run still counts, and we say nothing we didn't do.
 const after = async (r, tell) => {
   let notes = [];
-  if (memory) try { notes = await memory.fixes(r.results, r.id, r.events.find(e => e.type === 'built')?.stack); for (const n of notes) tell({ type: 'fix', ...n }); } catch (e) { console.error(e.message); }
-  if (tray) { tray.put(r.id, notes); await tray.empty(); }
+  if (memory)
+    try {
+      notes = await memory.fixes(r.results, r.id, r.events.find(e => e.type === 'built')?.stack);
+      for (const n of notes) tell({ type: 'fix', ...n });
+    } catch (e) {
+      console.error(e.message);
+    }
+  if (tray) {
+    tray.put(r.id, notes);
+    await tray.empty();
+  }
 };
 const runs = new Runs({ dir: `${DATA}/runs`, start, after });
-const tray = filer && makeTray({ file: `${DATA}/box.json`, filer, find: id => runs.all.get(id), filed: (r, f) => ['done', 'stopped'].includes(r.state) ? runs.late(r, { type: 'filed', ...f }) : runs.tell(r, { type: 'filed', ...f }) });
+const tray =
+  filer &&
+  makeTray({
+    file: `${DATA}/box.json`,
+    filer,
+    find: id => runs.all.get(id),
+    filed: (r, f) =>
+      ['done', 'stopped'].includes(r.state) ? runs.late(r, { type: 'filed', ...f }) : runs.tell(r, { type: 'filed', ...f }),
+  });
 tray?.empty();
 
-const regulars = new Regulars({ file: `${DATA}/regulars.json`, runs, owns, memory, report: links.github && makeReporter({ url: links.github, repo: REPO, site: SITE }), onRound: () => notes.leave() });
-if (PRACTICE) regulars.add({ origin: PRACTICE, code: CODE, mine: true, name: 'Dear Diary', about: 'A diary that loads its pages with a script. Every page has a numbered address.' });
-if (GROUND_URL) for (const [key, g] of Object.entries(GROUND)) regulars.add({ origin: GROUND_URL.replace('{name}', key), code: CODE, mine: true, name: g.name, about: g.about });
+const regulars = new Regulars({
+  file: `${DATA}/regulars.json`,
+  runs,
+  owns,
+  memory,
+  report: links.github && makeReporter({ url: links.github, repo: REPO, site: SITE }),
+  onRound: () => notes.leave(),
+});
+if (PRACTICE)
+  regulars.add({
+    origin: PRACTICE,
+    code: CODE,
+    mine: true,
+    name: 'Dear Diary',
+    about: 'A diary that loads its pages with a script. Every page has a numbered address.',
+  });
+if (GROUND_URL)
+  for (const [key, g] of Object.entries(GROUND))
+    regulars.add({ origin: GROUND_URL.replace('{name}', key), code: CODE, mine: true, name: g.name, about: g.about });
 
 const owner = new Owner({ file: `${DATA}/owner.json`, memory, io, name: OWNER });
 const notes = new Notes({ file: `${DATA}/note.json`, regulars, write: model && noteWriter(model, owner) });
 const bob = new Bob({ regulars, runs, memory, model, notes, owner });
-const desk = makeDesk({ keys: makeKeys(DATA), regulars, runs, bob, notes, owner, memory, voice, talkFile: `${DATA}/talk.json`, io, check: safeOrigin, owned: owns });
+const desk = makeDesk({
+  keys: makeKeys(DATA),
+  regulars,
+  runs,
+  bob,
+  notes,
+  owner,
+  memory,
+  voice,
+  talkFile: `${DATA}/talk.json`,
+  io,
+  check: safeOrigin,
+  owned: owns,
+});
 
 if (!io.existsSync(`${DATA}/nightkey`)) io.writeFileSync(`${DATA}/nightkey`, randomBytes(24).toString('hex'), { mode: 0o600 });
-home({ runs, regulars: fly && regulars, desk, nightKey: io.readFileSync(`${DATA}/nightkey`, 'utf8').trim(), voice, practice: { origin: PRACTICE, code: CODE } })
-  .listen(PORT, () => console.log(`home on ${PORT}. runs ${start ? 'on' : 'off'}. connectors: ${Object.keys(links).join(', ') || 'none'}`));
+home({
+  runs,
+  regulars: fly && regulars,
+  desk,
+  nightKey: io.readFileSync(`${DATA}/nightkey`, 'utf8').trim(),
+  voice,
+  practice: { origin: PRACTICE, code: CODE },
+}).listen(PORT, () =>
+  console.log(`home on ${PORT}. runs ${start ? 'on' : 'off'}. connectors: ${Object.keys(links).join(', ') || 'none'}`),
+);

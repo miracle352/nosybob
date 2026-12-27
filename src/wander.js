@@ -1,75 +1,188 @@
 // Finding the way around an app nobody described to us. Plain rules first; the brain is only asked when they run out.
 import { plain } from './memory.js';
-const RX = { join: /\b(sign ?up|register|create (an |your )?account|join|get started|new here)\b/i, login: /\b(log ?in|sign ?in)\b/i, go: /\b(sign ?up|register|create|join|continue|next|submit|get started)\b/i,
-  add: /(\b(new|add|create|write|compose|start)\b|^\+$)/i, save: /\b(save|add|create|post|submit|publish|send|done|keep)\b/i, search: /\b(search|filter|find|ask)\b/i, never: /\b(delete|remove|pay|buy|checkout|upgrade|subscribe|log ?out|sign ?out|unsubscribe|cancel|invite)\b/i };
+const RX = {
+  join: /\b(sign ?up|register|create (an |your )?account|join|get started|new here)\b/i,
+  login: /\b(log ?in|sign ?in)\b/i,
+  go: /\b(sign ?up|register|create|join|continue|next|submit|get started)\b/i,
+  add: /(\b(new|add|create|write|compose|start)\b|^\+$)/i,
+  save: /\b(save|add|create|post|submit|publish|send|done|keep)\b/i,
+  search: /\b(search|filter|find|ask)\b/i,
+  never: /\b(delete|remove|pay|buy|checkout|upgrade|subscribe|log ?out|sign ?out|unsubscribe|cancel|invite)\b/i,
+};
 const hide = s => s.replace(/\w+-[0-9a-f]{6,}/g, '(private)');
 const usable = v => v.items.filter(i => !i.away && !RX.never.test(i.label));
 const has = (v, t) => usable(v).filter(i => i.type === t);
-const pick = (v, ...rx) => { for (const r of rx) { const i = usable(v).find(i => ['button', 'link'].includes(i.kind) && r.test(i.label)); if (i) return i; } };
+const pick = (v, ...rx) => {
+  for (const r of rx) {
+    const i = usable(v).find(i => ['button', 'link'].includes(i.kind) && r.test(i.label));
+    if (i) return i;
+  }
+};
 
 export class Person2 {
-  constructor(name, who, send, brain, tell = () => {}, lessons) { Object.assign(this, { name, who, send, brain, tell, lessons, asked: 0, recalled: 0, steps: [], tips: [], used: new Map() }); }
-  step(s) { this.steps.push(s); this.tell({ type: 'step', who: this.who, text: hide(s) }); }
+  constructor(name, who, send, brain, tell = () => {}, lessons) {
+    Object.assign(this, { name, who, send, brain, tell, lessons, asked: 0, recalled: 0, steps: [], tips: [], used: new Map() });
+  }
+  step(s) {
+    this.steps.push(s);
+    this.tell({ type: 'step', who: this.who, text: hide(s) });
+  }
   do = (op, more = {}) => this.send({ who: this.who, op, ...more });
-  async click(i) { this.step(`click "${i.label}"`); return this.do('click', { n: i.n }); }
+  async click(i) {
+    this.step(`click "${i.label}"`);
+    return this.do('click', { n: i.n });
+  }
   /** The rules ran out. First see if somebody already worked this out, and only then ask the AI. */
   async think(goal, view, ways) {
-    const items = usable(view).map(i => ({ ...i, label: hide(i.label) })), known = await this.remember(goal, items, ways);
+    const items = usable(view).map(i => ({ ...i, label: hide(i.label) })),
+      known = await this.remember(goal, items, ways);
     if (known?.move) return known.move;
     if (!this.brain || this.asked >= 8) return null;
-    this.asked++; this.tell({ type: 'think', who: this.who, text: goal });
-    const a = await this.brain({ goal, view: { title: view.title, items }, done: this.steps.slice(-6).map(hide), ways, hints: known?.hints }).catch(() => null);
-    const i = a && items.find(i => i.n === a.n); if (!i || !['click', 'fill'].includes(a.do) || (a.do === 'fill' && !(a.with in ways))) return null;
-    this.tips.push({ goal, do: a.do, label: i.label.slice(0, 60), ...(a.do === 'fill' && { with: a.with }) }); return a;
+    this.asked++;
+    this.tell({ type: 'think', who: this.who, text: goal });
+    const a = await this.brain({
+      goal,
+      view: { title: view.title, items },
+      done: this.steps.slice(-6).map(hide),
+      ways,
+      hints: known?.hints,
+    }).catch(() => null);
+    const i = a && items.find(i => i.n === a.n);
+    if (!i || !['click', 'fill'].includes(a.do) || (a.do === 'fill' && !(a.with in ways))) return null;
+    this.tips.push({ goal, do: a.do, label: i.label.slice(0, 60), ...(a.do === 'fill' && { with: a.with }) });
+    return a;
   }
   /** A lesson only counts when that very button is on this page. Near misses are passed on to the AI as hints. */
   async remember(goal, items, ways) {
     if (!this.lessons) return null;
-    const found = await this.lessons.find(goal, items.map(i => i.label));
+    const found = await this.lessons.find(
+      goal,
+      items.map(i => i.label),
+    );
     for (const w of found) {
-      const i = items.find(i => plain(i.label) === plain(w.label) && (w.do === 'click' ? i.kind !== 'box' : i.kind === 'box')), key = goal + plain(w.label);
-      if (!i || !plain(w.label) || (this.used.get(key) ?? 0) >= 2 || !(w.do === 'click' || (w.do === 'fill' && w.with in ways))) continue;
-      this.used.set(key, (this.used.get(key) ?? 0) + 1); this.recalled++;
-      this.tell({ type: 'recall', who: this.who, goal, label: w.label, from: w.who, tonight: !!w.tonight, words: w.words ?? null, meaning: w.meaning ?? null });
+      const i = items.find(i => plain(i.label) === plain(w.label) && (w.do === 'click' ? i.kind !== 'box' : i.kind === 'box')),
+        key = goal + plain(w.label);
+      if (!i || !plain(w.label) || (this.used.get(key) ?? 0) >= 2 || !(w.do === 'click' || (w.do === 'fill' && w.with in ways)))
+        continue;
+      this.used.set(key, (this.used.get(key) ?? 0) + 1);
+      this.recalled++;
+      this.tell({
+        type: 'recall',
+        who: this.who,
+        goal,
+        label: w.label,
+        from: w.who,
+        tonight: !!w.tonight,
+        words: w.words ?? null,
+        meaning: w.meaning ?? null,
+      });
       return { move: { do: w.do, n: i.n, ...(w.with && { with: w.with }) } };
     }
     return { hints: [...new Set(found.map(w => w.label))].slice(0, 3) };
   }
-  async act(a, view, ways) { const i = view.items.find(i => i.n === a.n); if (a.do === 'click') return this.click(i); this.step(`fill "${i.label}" with ${a.with}`); await this.do('fill', { n: a.n, value: ways[a.with] }); return this.do('look'); }
+  async act(a, view, ways) {
+    const i = view.items.find(i => i.n === a.n);
+    if (a.do === 'click') return this.click(i);
+    this.step(`fill "${i.label}" with ${a.with}`);
+    await this.do('fill', { n: a.n, value: ways[a.with] });
+    return this.do('look');
+  }
 
   async join({ email, password }) {
-    const ways = { email, password, name: this.name }; let v = await this.do('open', { url: '/' }), sent = 0;
+    const ways = { email, password, name: this.name };
+    let v = await this.do('open', { url: '/' }),
+      sent = 0;
     for (let i = 0; i < 12; i++) {
       const pw = has(v, 'password');
       if (sent && !pw.length) return true;
       const signin = pw.length === 1 && pick(v, RX.join) && !usable(v).some(i => i.kind === 'button' && RX.join.test(i.label));
       if (pw.length && !signin && sent < 2) {
-        for (const b of usable(v).filter(i => i.kind === 'box' && !RX.search.test(i.label))) await this.do('fill', { n: b.n, value: b.type === 'password' ? password : b.type === 'email' || /mail/i.test(b.label) ? email : /user|handle/i.test(b.label) ? email.split('@')[0].replace(/\W/g, '').slice(0, 20) : b.type === 'number' ? '30' : b.type === 'date' ? '1996-05-14' : this.name });
-        for (const t of usable(v).filter(i => i.kind === 'tick' && (i.required || /agree|terms|accept/i.test(i.label)))) await this.do('tick', { n: t.n });
-        const b = usable(v).find(i => i.kind === 'button' && RX.go.test(i.label)) ?? usable(v).filter(i => i.kind === 'button').at(-1);
-        if (b) { sent++; v = await this.click(b); continue; }
+        for (const b of usable(v).filter(i => i.kind === 'box' && !RX.search.test(i.label)))
+          await this.do('fill', {
+            n: b.n,
+            value:
+              b.type === 'password'
+                ? password
+                : b.type === 'email' || /mail/i.test(b.label)
+                  ? email
+                  : /user|handle/i.test(b.label)
+                    ? email.split('@')[0].replace(/\W/g, '').slice(0, 20)
+                    : b.type === 'number'
+                      ? '30'
+                      : b.type === 'date'
+                        ? '1996-05-14'
+                        : this.name,
+          });
+        for (const t of usable(v).filter(i => i.kind === 'tick' && (i.required || /agree|terms|accept/i.test(i.label))))
+          await this.do('tick', { n: t.n });
+        const b =
+          usable(v).find(i => i.kind === 'button' && RX.go.test(i.label)) ??
+          usable(v)
+            .filter(i => i.kind === 'button')
+            .at(-1);
+        if (b) {
+          sent++;
+          v = await this.click(b);
+          continue;
+        }
       }
       const next = !pw.length || signin ? pick(v, RX.join, ...(i ? [] : [RX.login])) : null;
-      if (next && this.steps.filter(s => s === `click "${next.label}"`).length < 2) { v = await this.click(next); continue; }
-      const a = await this.think('Create a new account', v, ways); if (!a) return false;
+      if (next && this.steps.filter(s => s === `click "${next.label}"`).length < 2) {
+        v = await this.click(next);
+        continue;
+      }
+      const a = await this.think('Create a new account', v, ways);
+      if (!a) return false;
       if (a.do === 'click' && pw.length) sent++;
       v = await this.act(a, v, ways);
     }
     return false;
   }
   async write(word) {
-    const text = `private note ${word}`, ways = { note: text }; let v = await this.do('look'), typed = false;
+    const text = `private note ${word}`,
+      ways = { note: text };
+    let v = await this.do('look'),
+      typed = false;
     for (let i = 0; i < 12; i++) {
-      const boxes = usable(v).filter(i => i.kind === 'box' && ['long', 'text', undefined].includes(i.type) && !RX.search.test(i.label)), long = boxes.filter(b => b.type === 'long');
-      if (boxes.length && !typed) { for (const b of boxes) await this.do('fill', { n: b.n, value: (long[0] ?? boxes[0]) === b ? text : 'my note' }); typed = true; const btns = usable(v).filter(i => i.kind === 'button'), b = pick({ items: btns }, RX.save) ?? (btns.length === 1 ? btns[0] : undefined);   /* a form with one button: that's the one */ if (b) { v = await this.click(b); if (await this.kept(word)) return true; v = await this.do('look'); typed = false; if (this.steps.filter(s => s === `click "${b.label}"`).length < 2) continue; } }
+      const boxes = usable(v).filter(
+          i => i.kind === 'box' && ['long', 'text', undefined].includes(i.type) && !RX.search.test(i.label),
+        ),
+        long = boxes.filter(b => b.type === 'long');
+      if (boxes.length && !typed) {
+        for (const b of boxes) await this.do('fill', { n: b.n, value: (long[0] ?? boxes[0]) === b ? text : 'my note' });
+        typed = true;
+        const btns = usable(v).filter(i => i.kind === 'button'),
+          b = pick({ items: btns }, RX.save) ?? (btns.length === 1 ? btns[0] : undefined);
+        /* a form with one button: that's the one */ if (b) {
+          v = await this.click(b);
+          if (await this.kept(word)) return true;
+          v = await this.do('look');
+          typed = false;
+          if (this.steps.filter(s => s === `click "${b.label}"`).length < 2) continue;
+        }
+      }
       const next = !boxes.length && pick(v, RX.add);
-      if (next && this.steps.filter(s => s === `click "${next.label}"`).length < 3) { v = await this.click(next); continue; }
-      const a = await this.think('Write a private note and save it', v, ways); if (!a) return false;
+      if (next && this.steps.filter(s => s === `click "${next.label}"`).length < 3) {
+        v = await this.click(next);
+        continue;
+      }
+      const a = await this.think('Write a private note and save it', v, ways);
+      if (!a) return false;
       if (a.do === 'fill') typed = true;
-      v = await this.act(a, v, ways); if (a.do === 'click' && typed) { if (await this.kept(word)) return true; v = await this.do('look'); typed = false; }
+      v = await this.act(a, v, ways);
+      if (a.do === 'click' && typed) {
+        if (await this.kept(word)) return true;
+        v = await this.do('look');
+        typed = false;
+      }
     }
     return false;
   }
   // Saved means the app gives it back after a reload, not that it is still on the screen.
-  async kept(word) { const before = (await this.do('where', { word })).calls.length; await this.do('reload'); const w = await this.do('where', { word }); return w.shown || w.calls.length > before; }
+  async kept(word) {
+    const before = (await this.do('where', { word })).calls.length;
+    await this.do('reload');
+    const w = await this.do('where', { word });
+    return w.shown || w.calls.length > before;
+  }
 }

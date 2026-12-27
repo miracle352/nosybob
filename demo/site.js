@@ -20,19 +20,64 @@ import { GROUND } from './ground.js';
 import { guide, pretendModel, pretendPinecone } from './pretend.js';
 
 const { PORT = 8080, CHROME = '/usr/bin/google-chrome', NIGHT_KEY, DATA = io.mkdtempSync(join(tmpdir(), 'bob-')) } = process.env;
-let port = +PORT; const listen = s => new Promise(r => s.listen(++port, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`)));   // the same ports every time, so his notebook still fits
+let port = +PORT;
+const listen = s => new Promise(r => s.listen(++port, '127.0.0.1', () => r(`http://127.0.0.1:${s.address().port}`))); // the same ports every time, so his notebook still fits
 const memory = makeMemory({ url: (await pretendPinecone()).url, wait: 1 });
 // This stand-in looks one app up and reads the answer out. The real model does the talking on Fly.
-const llm = await pretendModel(async m => { const last = m.at(-1).content; await new Promise(r => setTimeout(r, 700)); if (!last.includes('tool_result')) return JSON.stringify({ use: 'search', q: last }); const hit = JSON.parse(last).tool_result?.[0]?.text; return JSON.stringify({ say: hit ? `This is what I have on that. ${hit}` : "I don't have anything on that yet." }); });
+const llm = await pretendModel(async m => {
+  const last = m.at(-1).content;
+  await new Promise(r => setTimeout(r, 700));
+  if (!last.includes('tool_result')) return JSON.stringify({ use: 'search', q: last });
+  const hit = JSON.parse(last).tool_result?.[0]?.text;
+  return JSON.stringify({ say: hit ? `This is what I have on that. ${hit}` : "I don't have anything on that yet." });
+});
 const model = makeModel({ url: llm.url });
 
-const start = async ({ origin, code, run, tell }) => { const eyes = new Eyes({ origin, chrome: CHROME }); try { await explore({ origin, code, send: c => eyes.do(c), brain: guide, lessons: makeLessons({ memory, open: true, keep: !!run.regular }), tell }); } finally { await eyes.close(); } };
-const after = async (r, tell) => { for (const n of await memory.fixes(r.results, r.id, r.events.find(e => e.type === 'built')?.stack)) tell({ type: 'fix', ...n }); };
-const runs = new Runs({ dir: join(DATA, 'runs'), start, after }), regulars = new Regulars({ file: join(DATA, 'regulars.json'), runs, owns, memory, onRound: () => notes.leave() });
+const start = async ({ origin, code, run, tell }) => {
+  const eyes = new Eyes({ origin, chrome: CHROME });
+  try {
+    await explore({
+      origin,
+      code,
+      send: c => eyes.do(c),
+      brain: guide,
+      lessons: makeLessons({ memory, open: true, keep: !!run.regular }),
+      tell,
+    });
+  } finally {
+    await eyes.close();
+  }
+};
+const after = async (r, tell) => {
+  for (const n of await memory.fixes(r.results, r.id, r.events.find(e => e.type === 'built')?.stack)) tell({ type: 'fix', ...n });
+};
+const runs = new Runs({ dir: join(DATA, 'runs'), start, after }),
+  regulars = new Regulars({ file: join(DATA, 'regulars.json'), runs, owns, memory, onRound: () => notes.leave() });
 const practice = { origin: await listen(diary({ code: 'demo', leaky: process.env.LEAKY !== '0' })), code: 'demo' };
-regulars.add({ ...practice, mine: true, name: 'Dear Diary', about: 'A diary that loads its pages with a script. Every page has a numbered address.' });
-for (const g of Object.values(GROUND)) regulars.add({ origin: await listen(g.make({ code: 'demo' })), code: 'demo', mine: true, name: g.name, about: g.about });
+regulars.add({
+  ...practice,
+  mine: true,
+  name: 'Dear Diary',
+  about: 'A diary that loads its pages with a script. Every page has a numbered address.',
+});
+for (const g of Object.values(GROUND))
+  regulars.add({ origin: await listen(g.make({ code: 'demo' })), code: 'demo', mine: true, name: g.name, about: g.about });
 
-const owner = new Owner({ file: join(DATA, 'owner.json'), memory, io, name: process.env.OWNER ?? 'Miracle' }), notes = new Notes({ file: join(DATA, 'note.json'), regulars });
-const desk = makeDesk({ keys: makeKeys(DATA), regulars, runs, bob: new Bob({ regulars, runs, memory, model, notes, owner }), notes, owner, memory, talkFile: join(DATA, 'talk.json'), io, check: async a => new URL(a).origin, owned: owns });
-home({ runs, regulars, desk, nightKey: NIGHT_KEY, practice }).listen(PORT, () => console.log(`http://127.0.0.1:${PORT}\nYour desk: http://127.0.0.1:${PORT}/desk#t=${makeTicket(DATA)}`));
+const owner = new Owner({ file: join(DATA, 'owner.json'), memory, io, name: process.env.OWNER ?? 'Miracle' }),
+  notes = new Notes({ file: join(DATA, 'note.json'), regulars });
+const desk = makeDesk({
+  keys: makeKeys(DATA),
+  regulars,
+  runs,
+  bob: new Bob({ regulars, runs, memory, model, notes, owner }),
+  notes,
+  owner,
+  memory,
+  talkFile: join(DATA, 'talk.json'),
+  io,
+  check: async a => new URL(a).origin,
+  owned: owns,
+});
+home({ runs, regulars, desk, nightKey: NIGHT_KEY, practice }).listen(PORT, () =>
+  console.log(`http://127.0.0.1:${PORT}\nYour desk: http://127.0.0.1:${PORT}/desk#t=${makeTicket(DATA)}`),
+);

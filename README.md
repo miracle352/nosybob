@@ -2,77 +2,122 @@
 
 **Your app works. For you.**
 
-Live: https://nosybob-home-b6vy6.sprites.app
+A personal agent for people who build apps. He lives on your Fly Sprite and he has one job: every night he signs up to your app as somebody else, tries to read what your first user saved, and leaves you a note about it in the morning.
+
+Live: https://nosybob-home-b6vy6.sprites.app. Talk to him at [/desk](https://nosybob-home-b6vy6.sprites.app/desk).
+
+## Why
 
 Most of us test our apps alone. We sign up, save something, look at it, and it works. What we never check is whether a second person can see what the first one saved. That's the bug behind a lot of leaked data: the app checks that you're logged in, but not that the thing you asked for is yours.
 
-Nosy Bob checks it for you, every night. Two people, Alice and Bob, each get their own Fly Sprite with a real browser. They sign up to your app the way anyone would. Alice saves a private note with a random word in it. Bob, logged in as himself, tries to read it: her link, her id, and every request her page made. Then someone with no account tries the same.
+You can't find it on your own, because you only have one pair of eyes and one account. Bob is the other one.
 
-If that word ever reaches Bob, he got in. No AI decides that. It's a plain string check, so there's no "the model thought it looked fine".
+## What it's like to have him
 
-When an app starts leaking, Bob opens a GitHub issue. He stays quiet while nothing changes, and closes the issue himself once he can't get in any more.
+You sit at his desk. On the left there's Bob, and you can talk to him.
 
-## What it looks like
+> **You:** Go to Helpdesk now
+> **Bob:** I'm off to Helpdesk. Give me about a minute and a half, you can watch while I'm there.
 
-The site makes you Bob. Your cursor is his magnifying glass, and the first thing you find under it is Alice's private diary. Then it shows you how he does it, which is usually by changing one number in the address.
+You see both screens while he works, Alice's and his. When he's back he tells you what happened. On the right is his latest note, your apps, the picture that proves he got in, and the fix for whatever your app is built with.
 
-After that you can watch the last real run. On the left is what Alice's browser saw, on the right is what Bob's saw, and you can drag the bar to any moment of it. Her note gets circled on his screen when he finds it.
+- **Give him an app.** Paste the address and serve a short code at `/.well-known/nosybob.txt`, so he knows it's yours. Take the file down and he stops coming.
+- **He goes every night.** Fly wakes the Sprite, he does his rounds, it goes back to sleep.
+- **He does the paperwork.** He opens a GitHub issue when he gets in, stays quiet while nothing changes, and closes it himself once he can't get in any more.
+- **Send him after a deploy.** Two lines of curl in your CI. The build fails if he gets in.
+- **Tell him things.** "Keep it short." "Pinboard launches on Friday." He keeps it in mind when he writes to you.
+- **"That's on purpose."** If something is meant to be public, press that and he stops complaining about that one door. Only a person can press it. He can't let himself off.
 
-Bob is played by Buster Keaton in *Sherlock Jr.* (1924), a film about a very bad detective. The footage is real and nothing in it is generated. A small shader (`site/files/film.js`) prints it as fingerprint ridges in the browser, frame by frame. There are no libraries on the page.
+## Where the AI is, and where it isn't
 
-Further down are his rounds. Every night Fly wakes the Sprite and Bob visits four apps I made for him to practise on. Nobody told him how any of them work:
+Alice hides a random word in a private note. If that word turns up in anything the app sends to Bob, he got in. Code checks it, letter by letter. No AI gets a say in the result.
+
+The AI does the parts that need one:
+
+- **It talks.** Plain orders like "visit Pinboard" are understood by code. Anything else goes to a model that can only act through a few tools: look up an app, search his memory, go on a visit, write something down.
+- **It writes the morning note.** Code collects the facts, the model puts them in his words, and code reads the result again. If it left out a leak, made up a number or called something safe, you get the plain version instead.
+- **It asks the way.** If a button is called "Raise one" and the rules can't work out what it does, the model gets the labels on the buttons and picks one. It never sees the word.
+
+## He learns
+
+The first night at Helpdesk used to cost four questions to the AI, two for Alice and two for Bob. Now Alice asks, and once it has worked she writes it down: *to create a new account, press "I'm new"*. Bob is right behind her, looks it up and walks in. The next night nobody asks at all.
+
+| Helpdesk | Asked the AI | Remembered |
+|---|---|---|
+| First night | 2 | 2 |
+| Every night after | 0 | 4 |
+
+Those numbers are from the test in `test/ground.test.js`. The live ones are on his desk, under Helpdesk.
+
+That lives in Pinecone. One index, five shelves (namespaces): tricks for finding buttons, past visits, fixes by stack, shapes of leaks, and things you told him. Every search ranks the shelf twice, by the exact words (full text) and by the meaning (integrated embedding), and Pinecone fuses the two rankings in one request. A button label needs the exact words. "Someone read another person's thing by its id" needs the meaning. You can search all of it from the desk, and it shows where each memory came in both rankings.
+
+Alice's and Bob's own computers can only reach the app they're visiting, so the home Sprite writes their notes down for them.
+
+## How a visit works
+
+1. Alice gets a new Sprite. It installs Chromium, then its network is locked so it can only reach your app.
+2. Bob's Sprite is forked from Alice's checkpoint before she does anything. They start identical and share nothing after.
+3. Alice signs up, saves a private note with a random word in it, and checks she can read it back. Bob does the same with his own.
+4. Bob tries her link, her id and every request her page made, signed in as himself. Then somebody with no account tries the same.
+5. Every check is `leaked`, `held` or `unfinished`. If he gets stuck it's unfinished, never a pass. He'll never say your app is safe, only that he couldn't get in this time.
+6. Both Sprites are deleted.
+
+Sprite features used: checkpoints, forking, network policy, services with public URLs, automations and name-limited tokens.
+
+## His practice apps
+
+Four small apps, each built a different way, that nobody explained to him.
 
 | App | Built how | What Bob should find |
 |---|---|---|
-| Dear Diary | Loads notes with a script, numbered addresses | Leak, from Bob and from a logged-out stranger |
-| Pinboard | Server-made pages, numbered pins | Leak, a stranger can guess the number |
-| Vault | Done properly, owner checks and unguessable ids | Nothing. This one proves he doesn't cry wolf |
-| Helpdesk | Odd button names ("I'm new", "Raise one", "File it") | Leak in a list, but only if his AI finds the way in |
-
-Latest round on real Fly: Diary leaked, Pinboard leaked, Vault held, Helpdesk leaked after Bob asked his AI for directions 4 times. Issues #1 to #4 in this repo are his. He closed #1 himself after the diary was fixed, and opened #2 when the hole came back.
-
-## How it works
-
-- **Two Sprites per run.** Alice's Sprite installs Chromium, then its network is locked so it can only reach the app being tested. Bob's Sprite is forked from Alice's checkpoint before she does anything, so they start identical and share nothing after. Both are deleted at the end of every run.
-- **Rules first, AI second.** Bob finds sign-up and save buttons with plain rules. Only when those run out does he ask a model for one move. The model sees button labels only, with any secret words hidden, and it never judges a result. In a normal run it isn't asked at all.
-- **Honest results.** Every check is `leaked`, `held` or `unfinished`. If Bob gets stuck (an emailed code, a CAPTCHA, Google-only sign-in), the run is unfinished, never a pass. He never says an app is safe, only that what he tried didn't work.
-- **Owner proof.** Bob only visits an app that serves a code from the site at `/.well-known/nosybob.txt`. Delete the file and he stops coming.
-
-Sprite features used: checkpoints, forking, network policy, services, public URLs and automations (the nightly alarm).
+| Dear Diary | Loads its pages with a script, numbered addresses | A leak, for Bob and for a stranger |
+| Pinboard | Server-made pages, numbered pins | A leak, a stranger can guess the number |
+| Vault | Done properly, owner checks and unguessable addresses | Nothing. This one proves he doesn't make things up |
+| Helpdesk | Odd button names ("I'm new", "Raise one", "File it") | A leak in a list, once he has worked out the way in |
 
 ## Connectors
 
-All keys stay with Fly. The Sprite only ever calls the connector gateway.
+All keys stay with Fly. The Sprite only ever calls the connector gateway. Every one of these is optional.
 
-- **Nous Research** (through a custom API connector): the model Bob asks when his rules get stuck
-- **Pinecone**: Bob's memory of leaks. It stores the shape of each leak, never what the note said, and matches it to a fix
-- **GitHub**: Bob's issues, opened and closed on his own
-- **Box**: a plain report of every run, in a "Nosy Bob" folder. If Box is unreachable, reports wait and go up later
-- **Deepgram**: Bob's voice, when he tells you what he found
+- **Pinecone**: his memory
+- **Nous Research** (custom API connector): the model he talks with
+- **GitHub**: his issues
+- **Box**: a plain report of every visit, in a "Nosy Bob" folder. If Box is unreachable the reports wait and go up later
+- **Deepgram**: his voice, when you ask him to read you the note
+
+## Get your own
+
+You need Node 22+, the `fly` command signed in, and Sprites 2 turned on in your organization. A visit uses three Sprites at once: his home, Alice's and Bob's.
+
+```
+git clone https://github.com/miracle352/nosybob
+cd nosybob
+node up.js --org your-org --owner "Your name"
+node up.js desk
+```
+
+The first command makes the Sprite, starts everything and sends him round his practice apps. The second opens your private desk with a ticket that works once. Add connectors on your Fly dashboard, give them access to the Sprite, and run `node up.js` again.
+
+If you want issues for the practice apps too, add `--repo you/some-repo`. Your own apps only get issues in a repo you name for each one.
+
+```
+node up.js fixed    # close the hole in the practice diary, watch him close his issue
+node up.js leaky    # open it again
+node demo/site.js   # the whole thing on your laptop, no keys. Set CHROME to where your Chrome is
+npm test
+```
 
 ## Limits
 
-- He gets stuck on emailed codes, CAPTCHAs and Google-only sign-in, and he says so.
-- A run takes about 80 seconds, and 45 of those are setting up two browsers. The site replays saved runs so nobody has to wait.
-- If your app keeps its data on another host (a Supabase project, say), Bob's locked network can't reach it yet.
-- He has only been tested on apps I wrote. They're built in different ways on purpose, but they're still mine.
-- Pictures of other people's apps are deleted after a day.
-
-## Run it
-
-You need Node 22+, the `fly` command logged in, and a Sprite called `nosybob-home` with connectors set up for it.
-
-```
-node up.js          # put everything online and run Bob once
-node up.js fixed    # close the hole in the practice diary, watch him close his issue
-node up.js leaky    # open it again
-npm test            # 52 tests, including real browser runs against the practice apps
-```
-
-`up.js` makes a Sprites token that only works on Sprites whose names start with `nb-`, so the site can make and delete Alice and Bob but can't touch anything else.
+- Emailed codes, CAPTCHAs and Google-only sign-in stop him, and he says so.
+- If your app keeps its data on another host (a Supabase project, say), his locked network can't reach it yet.
+- A visit takes about 80 seconds, and 45 of those are setting up two browsers.
+- He knows the "someone else can read it" kind of bug. He doesn't look for others.
+- So far he has only been round apps I wrote. They're built in different ways on purpose, but they're still mine.
+- Pictures of apps that aren't his practice apps are deleted after a day.
 
 ## Credits
 
 Built by [Miracle](https://x.com/ThePythonBoy352) for Fly.io Hack-mas 2026.
 
-*Sherlock Jr.* (1924) is in the US public domain. Buster Keaton has nothing to do with this project.
+Bob is played by Buster Keaton in *Sherlock Jr.* (1924), which is in the US public domain. Keaton has nothing to do with this project. The film is printed as fingerprint ridges in the browser by a small shader, `site/files/film.js`. Fonts are open licence, from Fontsource.
