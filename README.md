@@ -6,6 +6,8 @@ A personal agent for people who build apps. He lives on your Fly Sprite and he h
 
 **[Talk to him](https://nosybob-home-b6vy6.sprites.app/desk)**: no sign-in. Press "Go to Helpdesk now" and watch him get in, live, on two real computers. · **[Front page](https://nosybob-home-b6vy6.sprites.app)**
 
+[![Bob's desk during a visit. Alice's screen on the left, Bob's on the right, with Alice's private note circled in his ticket list.](docs/desk.jpg)](https://nosybob-home-b6vy6.sprites.app/desk)
+
 ## Why
 
 Most of us test our apps alone. We sign up, save something, look at it, and it works. What we never check is whether a second person can see what the first one saved. That's the bug behind a lot of leaked data: the app checks that you're logged in, but not that the thing you asked for is yours.
@@ -92,6 +94,24 @@ Alice's and Bob's own computers can only reach the app they're visiting, so the 
 
 ## How a visit works
 
+```mermaid
+sequenceDiagram
+  participant Home as Bob's home Sprite
+  participant A as Alice's Sprite
+  participant B as Bob's Sprite
+  participant App as Your app
+  Home->>A: make it, install Chromium
+  Home->>A: lock its network to your app, save a checkpoint
+  Home->>B: fork Bob from that checkpoint
+  A->>App: sign up, save a private note with a random word
+  B->>App: sign up as himself, then try her link, her id and her requests
+  B->>App: the same again with no account at all
+  Note over Home: plain code looks for the word in everything the app sent back
+  Home->>Home: verdict, morning note, memory, GitHub issue, Box report
+  Home->>A: delete
+  Home->>B: delete
+```
+
 1. Alice gets a new Sprite. It installs Chromium, then its network is locked so it can only reach your app.
 2. Bob's Sprite is forked from Alice's checkpoint before she does anything. They start identical and share nothing after.
 3. Alice signs up, with a code from her own inbox if the app asks for one. She saves a private note with a random word in it and checks she can read it back. Bob does the same with his own.
@@ -140,6 +160,7 @@ If you want issues for the practice apps too, add `--repo you/some-repo`. Your o
 node up.js quick    # send new code up without sending him round
 node up.js fixed    # close the hole in the practice diary, watch him close his issue
 node up.js leaky    # open it again
+npm install         # only for the two below
 node demo/site.js   # the whole thing on your laptop, no keys. Set CHROME to where your Chrome is
 npm test
 ```

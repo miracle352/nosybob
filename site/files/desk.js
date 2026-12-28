@@ -1,6 +1,6 @@
 // Bob's desk. Left: Bob, on film, and your conversation. Right: his note, your apps, and what he remembers.
 import { View, film } from './film.js';
-import { START, NEWS, next, day, eye, legend, linkButton, proof, framed } from './story.js';
+import { START, NEWS, next, day, eye, legend, linkButton, proof, framed, circle } from './story.js';
 
 const $ = id => document.getElementById(id),
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -394,7 +394,8 @@ function appRow(a) {
   acts.append(linkButton('Open the app', a.origin, 'chip', true));
   line.append(h, go, mid, el('span'), strip, acts);
   row.append(line);
-  if (a.busy) row.append(live(a));
+  if (a.busy || trips.has(a.id))
+    row.append(live(a)); // a visit that just ended keeps playing until it has been shown
   else if (open.has(a.id)) row.append(more(a));
   return row;
 }
@@ -543,7 +544,7 @@ const ORDER = ['computer', 'installing', 'browser', 'locked', 'saved', 'forked']
   trips = new Map();
 function live(a) {
   let t = trips.get(a.id);
-  if (t && t.run === a.run) return t.box;
+  if (t && (t.run === a.run || !a.busy)) return t.box;
   t?.es?.close();
   const box = el('div', '', 'live'),
     two = el('div', '', 'two'),
@@ -575,6 +576,15 @@ function live(a) {
   list.append(...steps);
   A.b.append(list);
   B.b.append(copy);
+  // On Bob's screen: a ring round Alice's note when he can see it, and the receipt when he asked the app directly.
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg'),
+    slip = el('div', '', 'slip');
+  ring.setAttribute('viewBox', '0 0 800 600');
+  ring.setAttribute('aria-hidden', 'true');
+  slip.hidden = true;
+  B.f.append(ring, slip);
+  let ringed = null,
+    stranger = false;
   tick('');
   two.append(A.f, B.f);
   box.append(two, line);
@@ -588,21 +598,59 @@ function live(a) {
   es.onopen = () => {
     n = 0;
   };
+  // Events are shown one at a time, each for as long as it needs to be read, so the moment he gets in doesn't flash past.
+  // Opened halfway through a visit, it catches up quickly first.
+  const queue = [];
+  let playing = false;
   es.onmessage = m => {
     if (++n <= had) return;
     had = n;
-    const e = JSON.parse(m.data);
+    queue.push(JSON.parse(m.data));
+    if (!playing) play();
+  };
+  async function play() {
+    playing = true;
+    while (queue.length) {
+      const ms = show(queue.shift());
+      if (ms && queue.length < 5) await new Promise(r => setTimeout(r, ms));
+    }
+    playing = false;
+  }
+  function show(e) {
     if (e.type === 'end') {
+      // The last line on screen is the answer for the whole visit, not for the last thing he tried.
+      line.textContent =
+        { leaked: 'He got in.', held: "He couldn't get in this time.", unfinished: "Not finished. Don't count it as a pass." }[
+          e.verdict
+        ] ?? line.textContent;
       es.close();
-      trips.delete(a.id);
-      setTimeout(() => done(a.id), 900);
-      return;
+      setTimeout(() => (trips.delete(a.id), done(a.id)), 1600);
+      return 0;
     }
     if (e.type === 'stage') tick(e.name);
     const x = next(s, e);
-    if (!x) return;
+    if (!x) return 0;
+    const same = x.card === s.card;
     s = x;
     line.textContent = s.card;
+    // The right-hand screen is Bob's, until someone with no account takes a turn on it.
+    const nobody = s.b?.who === 'stranger';
+    B.f.querySelector('figcaption').textContent = nobody ? 'No account' : 'Bob';
+    if (nobody && same && !stranger) line.textContent = 'Now someone with no account tries the same.';
+    stranger ||= nobody;
+    if (s.ring !== ringed) {
+      ringed = s.ring;
+      ring.replaceChildren();
+      if (s.ring) {
+        const c = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        c.setAttribute('pathLength', 1);
+        c.setAttribute('d', circle(s.ring));
+        ring.append(c);
+      }
+    }
+    slip.hidden = !s.slip;
+    slip.textContent = s.slip?.text ?? '';
+    slip.classList.toggle('bad', !!s.slip?.bad);
     act(s.clip, `He's at ${a.title}.`);
     for (const [side, shot] of [
       [A, s.a],
@@ -614,7 +662,8 @@ function live(a) {
         side.i.hidden = false;
         side.b.hidden = true;
       }
-  };
+    return same && !s.ring && !s.slip ? 0 : s.ms;
+  }
   return box;
 }
 async function done(id) {

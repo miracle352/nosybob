@@ -76,7 +76,7 @@ export function next(s, e) {
       clip: e.what === 'waiting' ? 'study' : 'follow',
       ms: 1000,
     };
-  if (e.type === 'saved') return { ...s, card: A ? 'Alice saves her private note.' : 'Bob is in, as himself.', ms: 1000 };
+  if (e.type === 'saved') return { ...s, card: A ? 'Alice saves her private note.' : 'Bob saves a note of his own.', ms: 1000 };
   if (e.type === 'result') {
     const out = e.check.startsWith('Someone'),
       ask = / asks for (\w+ )(\S+)/.exec(e.check),
@@ -92,7 +92,9 @@ export function next(s, e) {
             ? 'He asks for it, and the app hands it over.'
             : "That's Alice's note."
         : ask
-          ? 'Kept out this time.'
+          ? out
+            ? 'With no account, he gets nothing.'
+            : 'He asks for it. Kept out.'
           : out
             ? 'Now with no account at all.'
             : 'Nothing there.',
