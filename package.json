@@ -1,4 +1,7 @@
 {
+  "name": "nosybob",
+  "description": "A personal agent on a Fly Sprite that signs up to your app as a second person every night and tries to read what the first one saved.",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "engines": {

@@ -72,7 +72,7 @@ No. He only goes where he's invited.
 - **Only public https addresses.** Never an internal name, a private network or a cloud metadata address. The name is looked up before he goes.
 - **He does what any new user could, and nothing more.** He signs up, saves a note, then tries the pages and requests Alice's own visit produced. He never guesses addresses or counts through ids. He won't press anything that deletes, pays, buys, invites or logs out.
 - **The computers that open your app hold nothing.** They can reach your app and nothing else, and they have no connector access. If your app tried to trick his browser, there's nothing there to steal.
-- **A few visits a day.** Each visitor gets three live runs a day, and thirty between everybody.
+- **A few visits a day.** Each visitor gets three live runs a day, and sixty between everybody.
 - **He keeps very little.** Never what a note said, and never anyone's ids. Pictures of apps that aren't his practice apps are deleted after a day. The inboxes and computers are deleted after every visit. Lessons learned on a stranger's app are never kept.
 
 The full list, with where each one lives in the code: [SAFETY.md](SAFETY.md).
@@ -176,6 +176,6 @@ npm test
 
 ## Credits
 
-Built by [Miracle](https://x.com/ThePythonBoy352) for Fly.io Hack-mas 2026.
+Built by [Miracle](https://x.com/ThePythonBoy352) for Fly.io Hack-mas 2026. MIT licence, see [LICENSE](LICENSE).
 
 Bob is played by Buster Keaton in *Sherlock Jr.* (1924), which is in the US public domain. Keaton has nothing to do with this project. The film is printed as fingerprint ridges in the browser by a small shader, `site/files/film.js`. Fonts are open licence, from Fontsource.

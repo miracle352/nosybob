@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import { join } from 'node:path';
 const day = () => new Date().toISOString().slice(0, 10);
 export class Runs {
-  constructor({ dir, start, after, perPerson = 3, perDay = 30, line = 5 }) {
+  constructor({ dir, start, after, perPerson = 3, perDay = 60, line = 5 }) {
     mkdirSync(dir, { recursive: true });
     Object.assign(this, {
       dir,
