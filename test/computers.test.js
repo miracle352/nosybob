@@ -56,8 +56,23 @@ const skip = !existsSync(process.env.CHROME ?? '/usr/bin/google-chrome') && 'no 
 for (const leaky of [true, false])
   test(`${leaky ? 'leaky' : 'fixed'} diary, never described, a browser on each computer`, { skip }, () =>
     world({}, leaky, async w => {
-      const o = await withBrowsers(w.fly, w.origin, send => explore({ origin: w.origin, code: 'c', send })),
+      const said = [],
+        o = await withBrowsers(
+          w.fly,
+          w.origin,
+          send => explore({ origin: w.origin, code: 'c', send }),
+          m => said.push(m),
+        ),
         v = o.results.map(r => r.verdict);
+      // Each step is said once it has really happened, so the desk can tick it off.
+      assert.deepEqual(said, [
+        'Alice has a computer',
+        'Installing a browser',
+        'Alice has a browser',
+        'Her internet is locked',
+        'Saved a checkpoint',
+        'Bob has the same one',
+      ]);
       assert.ok(v.length > 3 && !v.includes('unfinished'), JSON.stringify(o));
       assert.equal(v.includes('leaked'), leaky);
       assert.equal(w.f.sprites.size, 0);

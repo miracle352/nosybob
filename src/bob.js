@@ -254,7 +254,8 @@ ${Object.entries(TOOLS)
       ].map(p => Promise.resolve(p).catch(e => (console.error('memory:', e.message), []))),
     );
     const from = (shelf, hits) => hits.map(({ _clauses, ...h }) => ({ shelf, ...h }));
-    return [...from('nights', nights), ...from('owner', told), ...from('ways', ways), ...from('fixes', fixes)]
+    // Each shelf is ranked on its own, so ties are common. A trick or a fix tells you more than a visit log, so they go first.
+    return [...from('owner', told), ...from('ways', ways), ...from('fixes', fixes), ...from('nights', nights)]
       .sort((a, b) => (b._score ?? 0) - (a._score ?? 0))
       .slice(0, 8);
   }

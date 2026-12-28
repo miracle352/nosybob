@@ -61,6 +61,8 @@ const STAGES = {
   'Alice has a computer': 'computer',
   'Installing a browser': 'installing',
   'Alice has a browser': 'browser',
+  'Her internet is locked': 'locked',
+  'Saved a checkpoint': 'saved',
   'Bob has the same one': 'forked',
 };
 const start =

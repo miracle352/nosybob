@@ -28,7 +28,7 @@ async function gone(fly, list) {
     await sleep(pause(fly));
   }
 }
-async function twoSprites(fly, origin, prepare, fn) {
+async function twoSprites(fly, origin, prepare, fn, say = () => {}) {
   const names = pair(),
     made = [];
   try {
@@ -36,7 +36,9 @@ async function twoSprites(fly, origin, prepare, fn) {
     made.push(names.alice);
     await prepare(names.alice);
     await fly.allowOnly(names.alice, new URL(origin).hostname);
+    say('Her internet is locked');
     await fly.checkpoint(names.alice, 'before-anything');
+    say('Saved a checkpoint');
     await room(fly, () => fly.fork(names.alice, 'before-anything', names.bob));
     made.push(names.bob);
     return await fn(names);
@@ -107,6 +109,7 @@ export const withBrowsers = (fly, origin, fn, say = () => {}) =>
         return a.ok;
       });
     },
+    say,
   );
 
 // Anything a crash left behind. The token can only see names starting with nb-, so it can't reach the Sprite it lives on.

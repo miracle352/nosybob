@@ -7,11 +7,13 @@ export const path = u => {
     return '';
   }
 };
-const STAGE = {
-  computer: 'Alice gets a computer.',
-  installing: 'It needs a browser.',
-  browser: 'Her browser is open.',
-  forked: 'Bob gets an exact copy of it.',
+export const STAGE = {
+  computer: 'Alice gets a brand new computer, a Sprite on Fly.',
+  installing: 'Putting a browser on it. This is the slow part.',
+  browser: 'Her browser is ready.',
+  locked: 'Her internet is locked. She can reach this one app and nothing else.',
+  saved: 'Her computer is saved as a checkpoint.',
+  forked: 'Bob gets an exact copy of that checkpoint.',
 };
 export const START = { a: null, b: null, ring: null, slip: null, card: 'Lights out.', clip: 'study', ms: 500, kind: '' };
 export const END = {
@@ -153,6 +155,10 @@ export function circle(b) {
 export function legend() {
   const box = document.createElement('p');
   box.className = 'legend';
+  const lead = document.createElement('span');
+  lead.className = 'order';
+  lead.textContent = 'One eye for each visit, newest on the right.';
+  box.append(lead);
   for (const [v, text] of [
     ['leaked', 'He got in'],
     ['held', "He couldn't get in"],

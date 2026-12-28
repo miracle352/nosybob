@@ -42,7 +42,13 @@ const dg = await pretendDeepgram({
 const voice = makeVoice({ dir: join(DATA, 'voice'), url: dg.url }),
   ears = makeEars({ url: dg.url });
 
+// On Fly a visit starts by setting up two Sprites. Here there are none, so it plays those steps quickly to look the same.
+const SETUP = ['computer', 'installing', 'browser', 'locked', 'saved', 'forked'];
 const start = async ({ origin, code, run, tell }) => {
+  for (const name of SETUP) {
+    tell({ type: 'stage', name });
+    await new Promise(r => setTimeout(r, +(process.env.SETUP_MS ?? 700)));
+  }
   const eyes = new Eyes({ origin, chrome: CHROME });
   try {
     await explore({

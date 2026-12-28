@@ -524,7 +524,14 @@ async function copy(text, b) {
 }
 
 /* A visit, as it happens */
-const trips = new Map();
+const ORDER = ['computer', 'installing', 'browser', 'locked', 'saved', 'forked'],
+  SETUP = [
+    ['computer', 'New Sprite on Fly'],
+    ['browser', 'Browser installed'],
+    ['locked', 'Internet locked'],
+    ['saved', 'Checkpoint saved'],
+  ],
+  trips = new Map();
 function live(a) {
   let t = trips.get(a.id);
   if (t && t.run === a.run) return t.box;
@@ -532,17 +539,34 @@ function live(a) {
   const box = el('div', '', 'live'),
     two = el('div', '', 'two'),
     line = el('p', 'Getting two computers ready.'),
-    side = name => {
+    side = (name, blank) => {
       const f = el('figure', '', 'pic'),
-        i = el('img'),
-        b = el('div', `Waiting for ${name}`, 'blank');
+        i = el('img');
       i.hidden = true;
       i.alt = `What ${name} sees`;
-      f.append(i, b, el('figcaption', name));
-      return { f, i, b };
+      f.append(i, blank, el('figcaption', name));
+      return { f, i, b: blank };
     },
-    A = side('Alice'),
-    B = side('Bob');
+    // Before the first picture, the empty boxes show the Sprite being set up, one step at a time.
+    steps = SETUP.map(([, text]) => el('li', text)),
+    list = el('ul', '', 'setup'),
+    copy = el('p', 'His computer will be an exact copy of hers.', 'setup'),
+    A = side('Alice', el('div', '', 'blank')),
+    B = side('Bob', el('div', '', 'blank'));
+  let reached = -1;
+  const tick = stage => {
+    reached = Math.max(reached, ORDER.indexOf(stage));
+    steps.forEach((li, i) => (li.className = ORDER.indexOf(SETUP[i][0]) <= reached ? 'done' : ''));
+    steps.find(li => !li.className)?.classList.add('now');
+    if (reached === ORDER.length - 1) {
+      copy.textContent = 'Forked from her checkpoint. Same browser, same lock.';
+      copy.classList.add('done');
+    }
+  };
+  list.append(...steps);
+  A.b.append(list);
+  B.b.append(copy);
+  tick('');
   two.append(A.f, B.f);
   box.append(two, line);
   t = { run: a.run, box };
@@ -565,6 +589,7 @@ function live(a) {
       setTimeout(() => done(a.id), 900);
       return;
     }
+    if (e.type === 'stage') tick(e.name);
     const x = next(s, e);
     if (!x) return;
     s = x;
@@ -625,8 +650,8 @@ function hits(list) {
       li.append(p);
       const r = el('div', '', 'rank');
       for (const [k, c, word] of [
-        ['words', '', 'by the words'],
-        ['meaning', 'means', 'by the meaning'],
+        ['words', '', 'for your exact words'],
+        ['meaning', 'means', 'for what you meant'],
       ])
         if (h[k]) {
           const s = el('span', '', c),
@@ -641,6 +666,14 @@ function hits(list) {
   );
   if (!list.length) $('hits').append(el('li', 'Nothing about that yet.'));
 }
+// The first time his memory comes into view, it shows what the example finds, so nobody has to guess what to type.
+new IntersectionObserver(([e], o) => {
+  if (!e.isIntersecting) return;
+  o.disconnect();
+  api('/search?q=' + encodeURIComponent($('q').placeholder))
+    .then(r => !$('hits').children.length && hits(r.hits))
+    .catch(() => {});
+}).observe($('memory'));
 $('find').onsubmit = async e => {
   e.preventDefault();
   const q = $('q').value.trim() || $('q').placeholder;
