@@ -68,6 +68,16 @@ export function home({ runs, regulars, desk, nightKey, voice, practice, owned = 
       });
       r.end(type === 'application/json' ? JSON.stringify(body) : body);
     };
+    const bytes = async max => {
+      const all = [];
+      let n = 0;
+      for await (const c of q) {
+        n += c.length;
+        if (n > max) throw no(413, 'That recording is too long. Keep it under half a minute.');
+        all.push(c);
+      }
+      return Buffer.concat(all);
+    };
     const json = async (max = 4000) => {
       if (!/^application\/json/.test(q.headers['content-type'] ?? '')) throw no(415, 'Send JSON.');
       let b = '';
@@ -101,11 +111,14 @@ export function home({ runs, regulars, desk, nightKey, voice, practice, owned = 
           });
           return { send: x => r.write(JSON.stringify(x) + '\n'), end: x => r.end(JSON.stringify(x) + '\n') };
         };
+        const parts = u.pathname.split('/').slice(3),
+          sound = POST && parts[0] === 'hear';
         return await desk.handle({
           method: q.method,
-          parts: u.pathname.split('/').slice(3),
+          parts,
           query: u.searchParams,
-          body: POST ? await json(12_000) : {},
+          body: sound ? await bytes(2_000_000) : POST ? await json(12_000) : {},
+          type: q.headers['content-type'],
           cookie: q.headers.cookie,
           who,
           stream,

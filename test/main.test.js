@@ -70,7 +70,7 @@ test('a whole night on the real start-up file, and the desk the morning after', 
     assert.equal(guest.apps[0].nights[0].verdict, 'leaked', said);
     assert.equal(guest.note.by, 'bob', said);
     assert.match(guest.note.text, /got into Dear Diary/);
-    assert.deepEqual(guest.can, { chat: true, remember: true, speak: false, go: true, mail: true });
+    assert.deepEqual(guest.can, { chat: true, remember: true, speak: false, hear: false, go: true, mail: true });
     assert.equal(pine.shelves.nights.size, 1);
     const cookie = (
       await fetch(base + 'desk/in', {

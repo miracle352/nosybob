@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as io from 'node:fs';
-import { pretendModel, pretendPinecone } from '../demo/pretend.js';
+import { pretendDeepgram, pretendModel, pretendPinecone } from '../demo/pretend.js';
+import { makeEars, makeVoice } from '../src/voice.js';
 import { Bob, Owner } from '../src/bob.js';
 import { makeDesk } from '../src/desk.js';
 import { home } from '../src/home.js';
@@ -18,7 +19,7 @@ const leak = { type: 'result', check: 'Bob asks for GET /notes/1', verdict: 'lea
 const LONG = 'abcdefabcdef1234';
 
 /** A whole desk with pretend everything. `plan` says what each visit finds, by address. */
-async function desk({ plan = {}, answer = () => '{"say":"Hello."}', limits, slow = 5 } = {}, fn) {
+async function desk({ plan = {}, answer = () => '{"say":"Hello."}', limits, slow = 5, dg } = {}, fn) {
   const dir = io.mkdtempSync('/tmp/desk-'),
     pine = await pretendPinecone(),
     llm = await pretendModel(answer),
@@ -46,6 +47,7 @@ async function desk({ plan = {}, answer = () => '{"say":"Hello."}', limits, slow
     owner,
     memory,
     talkFile: dir + '/t.json',
+    ...(dg && { voice: makeVoice({ dir: dir + '/v', url: dg.url }), ears: makeEars({ url: dg.url }) }),
     io,
     check: async a => a,
     owned: async (o, c) => c === LONG,
@@ -316,4 +318,74 @@ test('a model that spends its whole limit thinking gets more room, and an empty 
   const mute = await pretendModel(() => null);
   await assert.rejects(makeModel({ url: mute.url })([]), /nothing twice/);
   mute.stop();
+});
+
+const post = (base, path, body, type) =>
+  fetch(base + '/api/' + path, { method: 'POST', headers: { 'content-type': type }, body });
+test('you talk, Deepgram writes it down, and he listens for the names of your apps', async () => {
+  const dg = await pretendDeepgram({ hears: b => (b.length > 10 ? 'go to pinboard now' : '') });
+  try {
+    await desk({ dg }, async ({ guest, base }) => {
+      assert.equal((await guest('desk')).body.can.hear, true);
+      const r = await post(base, 'desk/hear', Buffer.alloc(4000, 1), 'audio/webm;codecs=opus');
+      assert.deepEqual(await r.json(), { text: 'go to pinboard now' });
+      assert.equal(dg.heard[0].type, 'audio/webm');
+      assert.equal(dg.heard[0].model, 'nova-3');
+      assert.deepEqual(dg.heard[0].words, ['Bob', 'Pinboard', 'Vault']);
+      assert.equal((await post(base, 'desk/hear', Buffer.alloc(4), 'audio/webm')).status, 200); // too quiet: no words, not an error
+      assert.equal((await post(base, 'desk/hear', Buffer.alloc(4000), 'text/html')).status, 415);
+      assert.equal((await post(base, 'desk/hear', Buffer.alloc(0), 'audio/webm')).status, 400);
+      assert.equal((await post(base, 'desk/hear', Buffer.alloc(2_100_000), 'audio/webm')).status, 413);
+      assert.equal(
+        (
+          await fetch(base + '/api/desk/hear', {
+            method: 'POST',
+            headers: { 'content-type': 'audio/webm', origin: 'https://evil.example' },
+            body: 'x'.repeat(2000),
+          })
+        ).status,
+        403,
+      );
+    });
+  } finally {
+    dg.stop();
+  }
+});
+test('a model that will not take names still hears you', async () => {
+  const dg = await pretendDeepgram({ noHints: true, hears: () => 'hello bob' });
+  try {
+    await desk({ dg }, async ({ base }) =>
+      assert.deepEqual(await (await post(base, 'desk/hear', Buffer.alloc(3000, 2), 'audio/mp4')).json(), { text: 'hello bob' }),
+    );
+  } finally {
+    dg.stop();
+  }
+});
+test('when you spoke, he answers out loud, and only then', async () => {
+  const dg = await pretendDeepgram();
+  try {
+    await desk({ dg, answer: () => '{"say":"I am right here."}' }, async ({ guest, base }) => {
+      const typed = said(await guest('desk/talk', { text: 'tell me something odd' }));
+      assert.equal(typed.audio, undefined);
+      const spoken = said(await guest('desk/talk', { text: 'tell me something odd', aloud: true }));
+      assert.match(spoken.audio, /^\/api\/desk\/aloud\/[0-9a-f]{24}$/);
+      const a = await fetch(base + spoken.audio);
+      assert.equal(a.headers.get('content-type'), 'audio/mpeg');
+      assert.equal(a.headers.get('cache-control'), 'no-store');
+      assert.equal((await fetch(base + '/api/desk/aloud/' + 'f'.repeat(24))).status, 404);
+      assert.equal(spoken.say, 'I am right here.');
+      assert.deepEqual(dg.said, ['I am right here.']); // said once, only for the spoken question
+    });
+  } finally {
+    dg.stop();
+  }
+});
+test('a voice that fails still leaves you his words', async () => {
+  const dg = await pretendDeepgram();
+  dg.stop();
+  await desk({ dg, answer: () => '{"say":"Still here."}' }, async ({ guest }) => {
+    const r = said(await guest('desk/talk', { text: 'anyone there', aloud: true }));
+    assert.equal(r.say, 'Still here.');
+    assert.equal(r.audio, undefined);
+  });
 });

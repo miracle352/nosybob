@@ -179,3 +179,49 @@ export async function pretendMail({ limit = 3, noDelete = false } = {}) {
     },
   };
 }
+
+/** Deepgram with nobody behind it. It "hears" whatever `hears` returns, and "speaks" `sound`. */
+export async function pretendDeepgram({
+  hears = () => 'Go to Helpdesk now.',
+  sound = Buffer.from('ID3 pretend mp3'),
+  noHints = false,
+} = {}) {
+  const heard = [],
+    said = [];
+  const srv = http.createServer(async (q, r) => {
+    const all = [];
+    for await (const c of q) all.push(c);
+    const body = Buffer.concat(all),
+      u = new URL(q.url, 'http://x');
+    if (u.pathname === '/v1/speak') {
+      said.push(JSON.parse(body).text);
+      r.writeHead(200, { 'content-type': 'audio/mpeg' });
+      return r.end(sound);
+    }
+    if (u.pathname === '/v1/listen') {
+      if (noHints && u.searchParams.has('keyterm')) {
+        r.writeHead(400);
+        return r.end('{"err_msg":"keyterm is not supported"}');
+      }
+      heard.push({
+        type: q.headers['content-type'],
+        bytes: body.length,
+        words: u.searchParams.getAll('keyterm'),
+        model: u.searchParams.get('model'),
+      });
+      r.writeHead(200, { 'content-type': 'application/json' });
+      return r.end(JSON.stringify({ results: { channels: [{ alternatives: [{ transcript: await hears(body) }] }] } }));
+    }
+    r.writeHead(404);
+    r.end();
+  });
+  return {
+    url: await listen(srv),
+    heard,
+    said,
+    stop() {
+      srv.close();
+      srv.closeAllConnections();
+    },
+  };
+}

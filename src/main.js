@@ -22,7 +22,7 @@ import { owns } from './run.js';
 import { Runs } from './runs.js';
 import { safeOrigin } from './safe.js';
 import { Sprites } from './sprites.js';
-import { makeVoice } from './voice.js';
+import { makeEars, makeVoice } from './voice.js';
 import { noteWriter } from './words.js';
 
 const {
@@ -44,7 +44,8 @@ const brain = links.custom_api && makeBrain({ url: links.custom_api }),
   model = links.custom_api && makeModel({ url: links.custom_api });
 const memory = links.pinecone && makeMemory({ url: links.pinecone }),
   filer = links.box && makeFiler({ url: links.box }),
-  voice = links.deepgram && makeVoice({ dir: `${DATA}/voice`, url: links.deepgram });
+  voice = links.deepgram && makeVoice({ dir: `${DATA}/voice`, url: links.deepgram }),
+  ears = links.deepgram && makeEars({ url: links.deepgram });
 const mail = links.agentmail && makeMail({ url: links.agentmail });
 memory?.open().catch(e => console.error(e.message));
 mail?.sweep().catch(e => console.error('mail:', e.message));
@@ -145,6 +146,7 @@ const desk = makeDesk({
   owner,
   memory,
   voice,
+  ears,
   mail,
   talkFile: `${DATA}/talk.json`,
   io,

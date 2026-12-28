@@ -1,5 +1,8 @@
 // Bob's desk: the screen you actually use. The owner sees their own apps and can give orders.
 // Anybody else sits at the same desk as a guest, with the practice apps only.
+import { randomBytes } from 'node:crypto';
+import { AUDIO } from './voice.js';
+
 const DAY = 864e5,
   no = (status, message) => Object.assign(new Error(message), { status });
 
@@ -12,6 +15,7 @@ export function makeDesk({
   owner,
   memory,
   voice,
+  ears,
   mail,
   talkFile,
   io,
@@ -28,6 +32,7 @@ export function makeDesk({
     talk = [...talk, m].slice(-60);
     io.writeFileSync(talkFile, JSON.stringify(talk), { mode: 0o600 });
   };
+  const spoken = new Map(); // his spoken answers, for ten minutes
   let used = new Map(),
     since = Date.now();
   const spend = (who, isOwner) => {
@@ -60,7 +65,7 @@ export function makeDesk({
 
   return {
     talk: () => talk,
-    async handle({ method, parts, query, body, cookie, who, reply, stream }) {
+    async handle({ method, parts, query, body, type, cookie, who, reply, stream }) {
       const isOwner = keys.knows(cookie),
         [what, id, verb] = parts,
         ctx = { isOwner, who };
@@ -76,7 +81,7 @@ export function makeDesk({
           apps: apps(isOwner).map(a => regulars.desk(a, isOwner)),
           talk: isOwner ? talk.slice(-30) : [],
           told: isOwner ? owner.all.slice(-20).reverse() : [],
-          can: { chat: !!bob.model, remember: !!memory, speak: !!voice, go: !!runs.start, mail: !!mail?.ready },
+          can: { chat: !!bob.model, remember: !!memory, speak: !!voice, hear: !!ears, go: !!runs.start, mail: !!mail?.ready },
           on: runs.now?.regular ?? null,
         });
       if (method === 'POST' && what === 'in') {
@@ -114,7 +119,36 @@ export function makeDesk({
             ),
           );
         if (isOwner) keep({ from: 'bob', text: r.say, at: new Date().toISOString() });
+        // You spoke to him, so he answers out loud. If his voice fails you still get the words.
+        if (body.aloud && voice)
+          try {
+            const id = randomBytes(12).toString('hex');
+            spoken.set(id, await voice(r.say, false));
+            setTimeout(() => spoken.delete(id), 600_000).unref?.();
+            for (const old of [...spoken.keys()].slice(0, -40)) spoken.delete(old);
+            r.audio = `/api/desk/aloud/${id}`;
+          } catch (e) {
+            console.error('voice:', e.message);
+          }
         return out.end(r);
+      }
+      // You talked to him. The clip goes to Deepgram and comes back as words, which you then send like anything you typed.
+      if (method === 'POST' && what === 'hear') {
+        if (!ears) throw no(503, "He can't hear right now.");
+        const kind = String(type ?? '')
+          .split(';')[0]
+          .trim()
+          .toLowerCase();
+        if (!AUDIO.test(kind)) throw no(415, 'Send a sound recording.');
+        if (!body.length) throw no(400, 'That recording was empty.');
+        spend(who, isOwner);
+        const names = ['Bob', ...apps(isOwner).map(a => regulars.title(a))];
+        return reply(200, { text: (await ears(body, kind, names)).slice(0, 600) });
+      }
+      if (method === 'GET' && what === 'aloud' && id) {
+        const b = spoken.get(id);
+        if (!b) throw no(404, 'That has gone.');
+        return reply(200, b, {}, 'audio/mpeg');
       }
       if (method === 'GET' && what === 'search') {
         spend(who, isOwner);

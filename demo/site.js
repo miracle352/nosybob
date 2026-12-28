@@ -17,7 +17,9 @@ import { owns } from '../src/run.js';
 import { Runs } from '../src/runs.js';
 import { diary } from './diary.js';
 import { GROUND } from './ground.js';
-import { guide, pretendModel, pretendPinecone } from './pretend.js';
+import { readFileSync } from 'node:fs';
+import { makeEars, makeVoice } from '../src/voice.js';
+import { guide, pretendDeepgram, pretendModel, pretendPinecone } from './pretend.js';
 
 const { PORT = 8080, CHROME = '/usr/bin/google-chrome', NIGHT_KEY, DATA = io.mkdtempSync(join(tmpdir(), 'bob-')) } = process.env;
 let port = +PORT;
@@ -32,6 +34,13 @@ const llm = await pretendModel(async m => {
   return JSON.stringify({ say: hit ? `This is what I have on that. ${hit}` : "I don't have anything on that yet." });
 });
 const model = makeModel({ url: llm.url });
+// Deepgram stand-in: whatever you say, it hears "Go to Helpdesk now", and it answers with a short tone.
+const dg = await pretendDeepgram({
+  hears: () => process.env.HEARS ?? 'Go to Helpdesk now.',
+  sound: readFileSync(new URL('./sound/answer.mp3', import.meta.url)),
+});
+const voice = makeVoice({ dir: join(DATA, 'voice'), url: dg.url }),
+  ears = makeEars({ url: dg.url });
 
 const start = async ({ origin, code, run, tell }) => {
   const eyes = new Eyes({ origin, chrome: CHROME });
@@ -74,10 +83,12 @@ const desk = makeDesk({
   owner,
   memory,
   talkFile: join(DATA, 'talk.json'),
+  voice,
+  ears,
   io,
   check: async a => new URL(a).origin,
   owned: owns,
 });
-home({ runs, regulars, desk, nightKey: NIGHT_KEY, practice }).listen(PORT, () =>
+home({ runs, regulars, desk, voice, nightKey: NIGHT_KEY, practice }).listen(PORT, () =>
   console.log(`http://127.0.0.1:${PORT}\nYour desk: http://127.0.0.1:${PORT}/desk#t=${makeTicket(DATA)}`),
 );

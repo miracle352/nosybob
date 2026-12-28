@@ -48,6 +48,7 @@ You see both screens while he works, Alice's and his. When he's back he tells yo
 - **He goes every night.** Fly wakes the Sprite, he does his rounds, it goes back to sleep.
 - **He does the paperwork.** He opens a GitHub issue when he gets in, stays quiet while nothing changes, and closes it himself once he can't get in any more.
 - **Send him after a deploy.** Two lines of curl in your CI. The build fails if he gets in.
+- **Talk to him.** Press the mic on his desk and just say it. Deepgram writes down what you said, and he answers out loud.
 - **Tell him things.** "Keep it short." "Pinboard launches on Friday." He keeps it in mind when he writes to you.
 - **"That's on purpose."** If something is meant to be public, press that and he stops complaining about that one door. Only a person can press it. He can't let himself off.
 
@@ -118,7 +119,7 @@ All keys stay with Fly. The Sprite only ever calls the connector gateway. Every 
 - **GitHub**: his issues
 - **AgentMail**: a real inbox each for Alice and Bob, made for one visit and deleted after it. If your app emails a code or a link before it lets anybody in, plain code finds it in the email and uses it. The email never goes to an AI and the code is never written down. The free plan's three inboxes are enough, he needs two at a time
 - **Box**: a plain report of every visit, in a "Nosy Bob" folder. If Box is unreachable the reports wait and go up later
-- **Deepgram**: his voice, when you ask him to read you the note
+- **Deepgram**: his ears and his voice. Press the mic on his desk and talk: Deepgram's speech recognition writes it down (listening out for the names of your apps), and when you spoke, he answers out loud. `node up.js` checks both ways for real: he says a sentence, listens to his own recording, and has to hear it back
 
 ## Get your own
 

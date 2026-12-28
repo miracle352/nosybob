@@ -141,7 +141,7 @@ function speak(from, text, fresh) {
   $('talk').scrollTop = 1e6;
   return p;
 }
-async function say(text) {
+async function say(text, spoken = false) {
   text = text.trim();
   if (!text || $('ask').classList.contains('busy')) return;
   $('ask').classList.add('busy');
@@ -154,7 +154,7 @@ async function say(text) {
     const r = await fetch('/api/desk/talk', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ text, ...(me?.you !== 'owner' && { talk: wasTalk }) }),
+      body: JSON.stringify({ text, ...(spoken && { aloud: true }), ...(me?.you !== 'owner' && { talk: wasTalk }) }),
     });
     if (!r.ok) throw new Error((await r.json()).error);
     // He answers a line at a time: first what he's doing, then what he has to say.
@@ -177,14 +177,112 @@ async function say(text) {
     if (!end) throw new Error('He went quiet. Ask him again.');
     talk.push({ from: 'bob', text: end.say });
     speak('bob', end.say, true);
+    if (end.audio) playing = aloud(end.audio);
     cards(end.cards ?? []);
     await refresh();
   } catch (e) {
     speak('bob', e.message);
   }
   $('ask').classList.remove('busy');
-  rest();
+  if (!playing) rest();
+  playing = null;
 }
+
+/* Talking to him. Press the mic, talk, press it again. Deepgram writes down what you said, and he answers out loud. */
+let playing = null,
+  voiceOut = null,
+  rec = null;
+const mic = $('mic'),
+  KINDS = ['audio/webm;codecs=opus', 'audio/ogg;codecs=opus', 'audio/mp4', 'audio/webm'],
+  canHear = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder),
+  hint = () => (me?.can.hear && canHear ? 'Ask him, or press the mic and talk' : 'Ask him, or send him somewhere');
+async function aloud(url) {
+  try {
+    const r = await fetch(url);
+    if (!r.ok) return rest();
+    const b = URL.createObjectURL(await r.blob());
+    voiceOut?.pause();
+    voiceOut = new Audio(b);
+    voiceOut.onended = () => rest();
+    act('look', '');
+    await voiceOut.play();
+  } catch {
+    // Some browsers only play sound straight after a click. Then it waits for one.
+    const p = el('p', '', 'looked');
+    p.append(button('Hear his answer', () => voiceOut?.play(), 'chip'));
+    $('talk').append(p);
+    $('talk').scrollTop = 1e6;
+    rest();
+  }
+}
+function stopped(r, parts, stream, t0, tick) {
+  return async () => {
+    clearInterval(tick);
+    stream.getTracks().forEach(t => t.stop());
+    rec = null;
+    mic.classList.remove('on');
+    mic.setAttribute('aria-pressed', 'false');
+    mic.setAttribute('aria-label', 'Talk to Bob');
+    $('secs').textContent = '';
+    $('say').placeholder = hint();
+    const blob = new Blob(parts, { type: r.mimeType || 'audio/webm' });
+    if (Date.now() - t0 < 700 || blob.size < 1000) return rest(); // too short to be anything
+    $('ask').classList.add('busy');
+    $('say').placeholder = 'Writing down what you said.';
+    act('study', 'Hm?');
+    try {
+      const res = await fetch('/api/desk/hear', {
+          method: 'POST',
+          headers: { 'content-type': blob.type.split(';')[0] },
+          body: blob,
+        }),
+        j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? 'That did not work.');
+      $('ask').classList.remove('busy');
+      $('say').placeholder = hint();
+      if (!j.text) {
+        speak('bob', "Sorry, I didn't catch that. Try again a bit closer to the mic.");
+        return rest();
+      }
+      say(j.text, true);
+    } catch (e) {
+      $('ask').classList.remove('busy');
+      $('say').placeholder = hint();
+      speak('bob', e.message);
+      rest();
+    }
+  };
+}
+mic.onclick = async () => {
+  if (rec) return rec.stop(); // second press sends it
+  if ($('ask').classList.contains('busy')) return;
+  voiceOut?.pause();
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch {
+    speak('bob', "I can't hear you. Your browser didn't let this page use the microphone.");
+    return;
+  }
+  const kind = KINDS.find(k => MediaRecorder.isTypeSupported(k)),
+    r = new MediaRecorder(stream, kind ? { mimeType: kind } : undefined),
+    parts = [],
+    t0 = Date.now(),
+    tick = setInterval(() => {
+      const s = Math.floor((Date.now() - t0) / 1000);
+      $('secs').textContent = `${s}s`;
+      if (s >= 20 && r.state === 'recording') r.stop(); // twenty seconds is plenty
+    }, 250);
+  rec = r;
+  r.ondataavailable = e => e.data.size && parts.push(e.data);
+  r.onstop = stopped(r, parts, stream, t0, tick);
+  r.start();
+  mic.classList.add('on');
+  mic.setAttribute('aria-pressed', 'true');
+  mic.setAttribute('aria-label', 'Stop, and send it to Bob');
+  $('say').placeholder = 'Listening. Press the mic to send.';
+  act('study', 'Listening.');
+};
 function cards(list) {
   for (const c of list) {
     if (c.type === 'app' || c.type === 'visit') {
@@ -579,6 +677,8 @@ function render() {
   $('post').textContent = me.can.mail
     ? "If your app emails a code or a link when people sign up, that's fine. He and Alice bring their own inboxes and throw them away after."
     : 'If your app emails a code when people sign up, connect AgentMail on your Fly dashboard first. Without an inbox he gets stuck there.';
+  mic.hidden = !(me.can.hear && canHear);
+  if (!rec && !$('ask').classList.contains('busy')) $('say').placeholder = hint();
   $('new').hidden = !mine;
   $('notyours').hidden = mine;
   $('memory').hidden = !me.can.remember;
@@ -728,8 +828,10 @@ if (me) {
     speak(
       'bob',
       me.you === 'owner'
-        ? "Hello. I'm your app's second user. Ask me what I found, or give me an app."
-        : "Hello, I'm Bob. I'm the second user your app never met. These four are my practice apps. Ask me what I found, or send me to one and watch.",
+        ? "Hello. I'm your app's second user. Ask me what I found, or give me an app." +
+            (me.can.hear && canHear ? ' You can type, or press the mic and just talk to me.' : '')
+        : "Hello, I'm Bob. I'm the second user your app never met. These four are my practice apps. Ask me what I found, or send me to one and watch." +
+            (me.can.hear && canHear ? ' You can type, or press the mic and just talk to me.' : ''),
       true,
     );
 }

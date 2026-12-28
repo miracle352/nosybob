@@ -312,8 +312,9 @@ if (quick) {
       await wait(4000);
     }
   });
+  const ears = await (async () => inside(`${NODE} ${H}/nosybob/src/earcheck.js`))().catch(e => e.message);
   console.log(
-    `\nHis note, ${note?.by === 'bob' ? 'in his own words' : 'the plain one'}:\n${note?.text ?? '(none)'}${note?.by === 'bob' ? '' : '\n\n' + logs(/note:/)}\n\nFront page  ${site}\nYour desk   node up.js desk`,
+    `\nDeepgram: ${ears.trim().split('\n').at(-1)}\n\nHis note, ${note?.by === 'bob' ? 'in his own words' : 'the plain one'}:\n${note?.text ?? '(none)'}${note?.by === 'bob' ? '' : '\n\n' + logs(/note:/)}\n\nFront page  ${site}\nYour desk   node up.js desk`,
   );
   process.exit(0);
 }
@@ -329,7 +330,8 @@ const r = await fetch(site + '/api/best')
   s = await fetch(site + '/api/desk/search?q=how+to+find+the+way+in')
     .then(r => r.json())
     .catch(() => ({}));
-const post = await (async () => inside(`${NODE} ${H}/nosybob/src/mailcheck.js`))().catch(e => e.message);
+const post = await (async () => inside(`${NODE} ${H}/nosybob/src/mailcheck.js`))().catch(e => e.message),
+  ears = await (async () => inside(`${NODE} ${H}/nosybob/src/earcheck.js`))().catch(e => e.message);
 console.log(
-  `\nPictures: ${ev.filter(e => e.type === 'shot').length}\nPinecone: ${s.hits?.length ? `ok, ${s.hits.length} memories found${s.hits.some(h => h.words) ? ', by word and by meaning' : ', by meaning only'}` : `nothing came back. ${logs(/pinecone|memory/i)}`}\nBox: ${ev.some(e => e.type === 'filed') ? 'ok' : 'still waiting. ' + logs(/box/i)}\nDeepgram: ${v.ok ? 'ok' : 'nothing came back'}\nAgentMail: ${post.trim().split('\n').at(-1)}\nHis note: ${d.note?.by === 'bob' ? 'in his own words' : 'the plain one. ' + logs(/note:/)}\n\nFront page  ${site}\nYour desk   node up.js desk`,
+  `\nPictures: ${ev.filter(e => e.type === 'shot').length}\nPinecone: ${s.hits?.length ? `ok, ${s.hits.length} memories found${s.hits.some(h => h.words) ? ', by word and by meaning' : ', by meaning only'}` : `nothing came back. ${logs(/pinecone|memory/i)}`}\nBox: ${ev.some(e => e.type === 'filed') ? 'ok' : 'still waiting. ' + logs(/box/i)}\nDeepgram: ${ears.trim().split('\n').at(-1)}${v.ok ? '' : '. His fixed lines came back empty'}\nAgentMail: ${post.trim().split('\n').at(-1)}\nHis note: ${d.note?.by === 'bob' ? 'in his own words' : 'the plain one. ' + logs(/note:/)}\n\nFront page  ${site}\nYour desk   node up.js desk`,
 );
