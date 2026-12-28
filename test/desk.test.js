@@ -207,6 +207,36 @@ test('a broken model is an apology, not a crash, and talk has a daily limit', ()
     },
   ));
 
+test('visitors share the daily limits, the owner never runs out, and nobody pays twice for the same thing', () =>
+  desk({ limits: { person: 3, everyone: 3 }, slow: 400 }, async ({ guest, enter, runs, regulars }) => {
+    // the example search every visitor sees is answered once, and costs one of the three
+    for (let i = 0; i < 5; i++) assert.equal((await guest('desk/search?q=new%20account')).status, 200);
+    assert.equal((await guest('desk/talk', { text: 'hello there' })).status, 200);
+    assert.equal((await guest('desk/talk', { text: 'hello again' })).status, 200);
+    assert.equal((await guest('desk/talk', { text: 'and again' })).status, 429);
+    // a busy day of visitors doesn't lock the owner out of his own desk
+    const me = await enter();
+    for (let i = 0; i < 3; i++) assert.equal((await me('desk/talk', { text: 'hello' })).status, 200);
+    // sending him where he already is costs a visitor nothing
+    const pin = (await guest('desk')).body.apps.find(a => a.title === 'Pinboard');
+    assert.equal((await guest(`desk/apps/${pin.id}/visit`, {})).status, 202);
+    assert.equal((await guest(`desk/apps/${pin.id}/visit`, {})).status, 202);
+    assert.deepEqual([...runs.used.values()], [1]);
+    while (regulars.out.size) await wait(5);
+  }));
+
+test('a visitor is never sent to a form only the owner has', () =>
+  desk({ answer: () => '{"say":"Press Send him to your app."}' }, async ({ guest, enter, llm }) => {
+    const brief = () => llm.seen.at(-1)[0].content;
+    await guest('desk/talk', { text: 'can you test my own app?' });
+    assert.match(brief(), /Send him to your app/);
+    assert.doesNotMatch(brief(), /Give him an app/);
+    assert.match(said(await guest('desk/talk', { text: 'what do you do?' })).say, /Send him to your app/);
+    const me = await enter();
+    await me('desk/talk', { text: 'can you test my new app?' });
+    assert.match(brief(), /Give him an app/);
+  }));
+
 test('"that\'s on purpose" quiets one door, not the others', () => {
   let next = leak;
   return desk({ plan: { 'https://pin.example': () => next } }, async ({ enter, regulars }) => {

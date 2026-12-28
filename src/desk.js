@@ -32,18 +32,20 @@ export function makeDesk({
     talk = [...talk, m].slice(-60);
     io.writeFileSync(talkFile, JSON.stringify(talk), { mode: 0o600 });
   };
-  const spoken = new Map(); // his spoken answers, for ten minutes
+  const spoken = new Map(), // his spoken answers, for ten minutes
+    found = new Map(); // what visitors searched for, for five minutes
   let used = new Map(),
     since = Date.now();
   const spend = (who, isOwner) => {
-    // every message can cost a model call
+    // Every message can cost a model call. The owner pays for his own and is never locked out by a busy day of visitors.
+    if (isOwner) return;
     if (Date.now() - since > DAY) {
       used = new Map();
       since = Date.now();
     }
     const all = [...used.values()].reduce((a, b) => a + b, 0),
       n = used.get(who) ?? 0;
-    if (all >= limits.everyone || (!isOwner && n >= limits.person))
+    if (all >= limits.everyone || n >= limits.person)
       throw no(429, 'Bob has talked enough for today. He needs his voice for tonight.');
     used.set(who, n + 1);
   };
@@ -56,6 +58,7 @@ export function makeDesk({
 
   /** Send him somewhere now. A guest's visit counts against the same daily limits as any other live run. */
   function send(a, { isOwner, who }) {
+    if (regulars.out.has(a.id)) return; // he's already there, so nobody spends a visit on it
     if (!isOwner) runs.allow(who);
     regulars
       .visit(a, isOwner ? 'asked' : 'guest')
@@ -151,8 +154,19 @@ export function makeDesk({
         return reply(200, b, {}, 'audio/mpeg');
       }
       if (method === 'GET' && what === 'search') {
+        // The desk shows an example search to every visitor who scrolls down, so a visitor's question is answered once
+        // and kept for a few minutes. The owner always gets a fresh answer.
+        const q = String(query.get('q') ?? '')
+            .trim()
+            .toLowerCase()
+            .slice(0, 300),
+          kept = !isOwner && found.get(q);
+        if (kept && Date.now() - kept.at < 300_000) return reply(200, { hits: kept.hits });
         spend(who, isOwner);
-        return reply(200, { hits: await bob.search(query.get('q'), isOwner) });
+        const hits = await bob.search(q, isOwner);
+        if (!isOwner) found.set(q, { at: Date.now(), hits });
+        for (const old of [...found.keys()].slice(0, -200)) found.delete(old);
+        return reply(200, { hits });
       }
       if (method === 'GET' && what === 'voice' && voice)
         return reply(200, await voice(notes.for(isOwner).text), {}, 'audio/mpeg');

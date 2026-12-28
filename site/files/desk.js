@@ -365,6 +365,7 @@ function appRow(a) {
         await refresh();
       } catch (e) {
         note.textContent = e.message;
+        go.disabled = false;
       }
     },
     'act',
@@ -411,9 +412,13 @@ function more(a) {
       li.append(
         button(
           "That's on purpose",
-          async () => {
-            for (const f of same) await api(`/apps/${a.id}/allow`, { shape: f.shape });
-            refresh();
+          async e => {
+            try {
+              for (const f of same) await api(`/apps/${a.id}/allow`, { shape: f.shape });
+              refresh();
+            } catch (x) {
+              e.target.textContent = x.message;
+            }
           },
           'chip',
         ),
@@ -436,9 +441,13 @@ function more(a) {
     side.append(
       button(
         `Take back "on purpose" (${a.allowed.length})`,
-        async () => {
-          for (const s of a.allowed) await api(`/apps/${a.id}/allow`, { shape: s, on: false });
-          refresh();
+        async e => {
+          try {
+            for (const s of a.allowed) await api(`/apps/${a.id}/allow`, { shape: s, on: false });
+            refresh();
+          } catch (x) {
+            e.target.textContent = x.message;
+          }
         },
         'chip',
       ),
@@ -714,6 +723,7 @@ function render() {
   if (!rec && !$('ask').classList.contains('busy')) $('say').placeholder = hint();
   $('new').hidden = !mine;
   $('notyours').hidden = mine;
+  $('add').querySelector('h2').textContent = mine ? 'Give him an app' : 'Try him on your own app';
   $('memory').hidden = !me.can.remember;
   $('told').hidden = !mine;
   $('leave').hidden = !mine;
@@ -796,9 +806,13 @@ $('told').querySelector('form').onsubmit = async e => {
   e.preventDefault();
   const t = $('fact').value.trim();
   if (!t) return;
-  $('fact').value = '';
-  await api('/told', { text: t });
-  refresh();
+  try {
+    await api('/told', { text: t });
+    $('fact').value = '';
+    refresh();
+  } catch (x) {
+    $('fact').placeholder = x.message;
+  }
 };
 
 /* A new app. The code stays the same on this computer, so you can come back after deploying. */
