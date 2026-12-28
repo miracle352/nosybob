@@ -4,13 +4,36 @@
 
 A personal agent for people who build apps. He lives on your Fly Sprite and he has one job: every night he signs up to your app as somebody else, tries to read what your first user saved, and leaves you a note about it in the morning.
 
-Live: https://nosybob-home-b6vy6.sprites.app. Talk to him at [/desk](https://nosybob-home-b6vy6.sprites.app/desk).
+**[Talk to him](https://nosybob-home-b6vy6.sprites.app/desk)**: no sign-in. Press "Go to Helpdesk now" and watch him get in, live, on two real computers. · **[Front page](https://nosybob-home-b6vy6.sprites.app)**
 
 ## Why
 
 Most of us test our apps alone. We sign up, save something, look at it, and it works. What we never check is whether a second person can see what the first one saved. That's the bug behind a lot of leaked data: the app checks that you're logged in, but not that the thing you asked for is yours.
 
 You can't find it on your own, because you only have one pair of eyes and one account. Bob is the other one.
+
+## Why this needs Sprites
+
+Every visit takes two brand-new computers, one for Alice and one for Bob. Bob only makes sense on Sprites.
+
+| Sprite feature | What it does for Bob |
+|---|---|
+| **Checkpoints and forks** | Alice's Sprite is checkpointed once her browser is installed and her network is locked. Bob's is forked from that checkpoint. They start as identical twins, so the only difference between them is who is signed in. If Bob sees Alice's note, the app gave it to him. Bob is ready about 6 seconds after Alice, instead of installing his own browser for half a minute. |
+| **Network policy** | Both can reach your app and nothing else. Bob can't wander off to another site, and nothing on those computers can be sent anywhere. |
+| **A new computer for every visit** | Two fresh Sprites per visit, deleted at the end. Nothing carries over from one app to the next. |
+| **Name-limited tokens** | His token can only make and delete Sprites named `nb-…`. It can't even see the Sprite Bob lives on. |
+| **Connectors** | Pinecone, GitHub, AgentMail, Box, Deepgram and the model are all called through the gateway, and only from Bob's home. No key is on any Sprite. |
+| **Automations** | Fly wakes him every night at 2:10 UTC for his rounds. |
+| **Services with public URLs** | His desk, his front page and the four practice apps all run as services on his home Sprite, each at its own address. |
+| **Sleep** | He sleeps between visits, so he only costs anything while he's working. |
+
+## What Sprites taught us
+
+Three things we found out building it. Each one changed the design.
+
+- **A locked network re-signs HTTPS, and browsers don't trust it.** Once a Sprite's network is locked, its HTTPS traffic is re-signed with a certificate the Sprite trusts. Chromium keeps its own list, so every page failed with a certificate error. [`src/trust.js`](src/trust.js) copies the Sprite's extra certificate authorities into the browser's own store. Checking stays on.
+- **A deleted Sprite keeps counting for a little while.** On the Free plan's three Sprites, a visit straight after another was refused with "no room" (402), because the last pair hadn't really gone yet. Bob now waits until they're gone, and waits for room instead of failing ([`src/computers.js`](src/computers.js)).
+- **The order matters: install, lock, checkpoint, fork.** Alice installs the browser while she can still reach the internet. Then her network is locked to your app, and only then is she checkpointed. Bob, forked from that, starts with the browser and the lock already in place. He never had a way out to lose.
 
 ## What it's like to have him
 
@@ -38,6 +61,19 @@ The AI does the parts that need one:
 - **It writes the morning note.** Code collects the facts, the model puts them in his words, and code reads the result again. If it left out a leak, made up a number or called something safe, it hears why and gets one more go. After that you get the plain version.
 - **It asks the way.** If the choice is between "I'm new" and "Back again" and the rules can't work out which one makes an account, the model gets the labels on the buttons and picks one. It never sees the word.
 
+## Can Bob be pointed at an app you don't own?
+
+No. He only goes where he's invited.
+
+- **You prove the app is yours, every time.** He looks for your code at `/.well-known/nosybob.txt` before every visit, not just the first. Take the file down and he stops coming. After two nights without it, he forgets the app.
+- **Only public https addresses.** Never an internal name, a private network or a cloud metadata address. The name is looked up before he goes.
+- **He does what any new user could, and nothing more.** He signs up, saves a note, then tries the pages and requests Alice's own visit produced. He never guesses addresses or counts through ids. He won't press anything that deletes, pays, buys, invites or logs out.
+- **The computers that open your app hold nothing.** They can reach your app and nothing else, and they have no connector access. If your app tried to trick his browser, there's nothing there to steal.
+- **A few visits a day.** Each visitor gets three live runs a day, and thirty between everybody.
+- **He keeps very little.** Never what a note said, and never anyone's ids. Pictures of apps that aren't his practice apps are deleted after a day. The inboxes and computers are deleted after every visit. Lessons learned on a stranger's app are never kept.
+
+The full list, with where each one lives in the code: [SAFETY.md](SAFETY.md).
+
 ## He learns
 
 Helpdesk has odd buttons. It used to cost four questions to the AI every night, two for Alice and two for Bob. Now Alice asks once, and when it has worked she writes it down: *to create a new account, press "I'm new"*. Bob is right behind her, looks it up and walks in. The next night nobody asks at all.
@@ -61,8 +97,6 @@ Alice's and Bob's own computers can only reach the app they're visiting, so the 
 4. Bob tries her link, her id and every request her page made, signed in as himself. Then somebody with no account tries the same.
 5. Every check is `leaked`, `held` or `unfinished`. If he gets stuck it's unfinished, never a pass. He'll never say your app is safe, only that he couldn't get in this time.
 6. Both Sprites are deleted.
-
-Sprite features used: checkpoints, forking, network policy, services with public URLs, automations and name-limited tokens.
 
 ## His practice apps
 

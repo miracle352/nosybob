@@ -2,6 +2,7 @@
 import { View, INK, film } from './film.js';
 import { Fit } from './type.js';
 import { START, END, NEWS, next, path, day, eye as EYE, circle, legend, linkButton, proof, framed } from './story.js';
+document.documentElement.classList.add('js'); // only hide what will be drawn in when there's a script to draw it
 const $ = id => document.getElementById(id),
   all = (q, e = document) => [...e.querySelectorAll(q)],
   calm = matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -879,6 +880,17 @@ if (touch) {
       rootMargin: '-46% 0px -46% 0px',
     });
   rows.forEach(r => w.observe(r));
+}
+
+// The twins draw themselves in when they come into view: Alice first, then Bob from her checkpoint.
+{
+  const t = $('twins');
+  if (t) {
+    [...t.querySelectorAll('.a.seg')].forEach((s, i) => s.style.setProperty('--o', i));
+    t.querySelector('.k').style.setProperty('--o', 4.4);
+    [...t.querySelectorAll('.tw-none, .b.seg')].forEach((s, i) => s.style.setProperty('--o', i ? 5 + i : 5));
+    part(t, { enter: () => t.classList.add('on') });
+  }
 }
 
 // The note he really left, and your own copy of him
