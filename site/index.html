@@ -63,13 +63,13 @@
 <section id="sprite">
   <h2 class="fit" data-wide="Only a Sprite could do this." data-narrow="Only a Sprite|could do this.">Only a Sprite could do this.</h2>
   <p class="lead">Every visit takes two brand-new computers. Alice gets one. Bob's is forked from hers, so they start as identical twins, and the only difference between them is who's signed in. If Bob sees her note, your app gave it to him.</p>
-  <div id="twins" role="img" aria-label="Alice's Sprite is made, installs a browser in about 30 seconds, is locked so it can only reach your app, and is checkpointed. Bob's Sprite is forked from that checkpoint in about 6 seconds, with nothing to install. Then both sign up, Alice saves a private note, Bob tries to read it, and both Sprites are deleted.">
+  <div id="twins" role="img" aria-label="Alice's Sprite is made, installs a browser in about 30 seconds, is locked so it can only reach your app and the services it uses, and is checkpointed. Bob's Sprite is forked from that checkpoint in about 6 seconds, with nothing to install. Then both sign up, Alice saves a private note, Bob tries to read it, and both Sprites are deleted.">
     <b class="who a">Alice</b><span class="seg a c2">New Sprite</span><span class="seg a wide c3">Installs a browser<i>about 30s</i></span><span class="seg a c4">Locked to your app</span><span class="seg a cp c5">Checkpoint</span><span class="seg a c6">Signs up, saves a private note</span><span class="seg a tw-end c7">Deleted</span>
     <span class="k c5" aria-hidden="true"></span>
     <b class="who b">Bob</b><span class="tw-none">Nothing to install. He's a copy of her<i>about 6s</i></span><span class="seg b fork c5">Forked</span><span class="seg b c6">Signs up, tries to read her note</span><span class="seg b tw-end c7">Deleted</span>
   </div>
   <dl class="feats">
-    <div><dt>Network policy</dt><dd>Both computers can reach your app and nothing else.</dd></div>
+    <div><dt>Network policy</dt><dd>Both computers can reach your app and the services its own page uses, like its database. Nothing else.</dd></div>
     <div><dt>Name-limited token</dt><dd>His token can only make and delete Sprites named nb-. It can't even see Bob's own home.</dd></div>
     <div><dt>Connectors</dt><dd>Every key stays with Fly, and only Bob's home Sprite can use them.</dd></div>
     <div><dt>Automations</dt><dd>Fly wakes him every night at 2:10 UTC for his rounds.</dd></div>
@@ -93,7 +93,7 @@
     <figure class="invite"><figcaption>your-app.com/.well-known/nosybob.txt</figcaption><code>bob-6f1a2c9e0b3d4a5f8e7c1b2a</code><p>This file is his invitation. He checks for it before every visit, not just the first. Take it down and he stops coming.</p></figure>
     <ul class="rules">
       <li>Only public https addresses. Never anything on a private network.</li>
-      <li>His two computers can reach your app and nothing else, and they hold no keys.</li>
+      <li>His two computers can reach your app and the services it uses, nothing else, and they hold no keys.</li>
       <li>He only tries what Alice's own visit produced. He never guesses ids, and never presses anything that deletes, pays, invites or logs out.</li>
       <li>Three live visits a day per person.</li>
       <li>He remembers the shape of a leak, never what a note said. Pictures of your app are gone in a day.</li>

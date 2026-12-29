@@ -21,7 +21,7 @@ Every visit takes two brand-new computers, one for Alice and one for Bob. Bob on
 | Sprite feature | What it does for Bob |
 |---|---|
 | **Checkpoints and forks** | Alice's Sprite is checkpointed once her browser is installed and her network is locked. Bob's is forked from that checkpoint. They start as identical twins, so the only difference between them is who is signed in. If Bob sees Alice's note, the app gave it to him. Bob is ready about 6 seconds after Alice, instead of installing his own browser for half a minute. |
-| **Network policy** | Both can reach your app and nothing else. Bob can't wander off to another site, and nothing on those computers can be sent anywhere. |
+| **Network policy** | Both can reach your app, and the services its own front page uses, like its database or sign-in service. Nothing else. Before the lock goes on, Alice's browser opens your front page once and notes which hosts it calls or names in its scripts ([`src/hosts.js`](src/hosts.js)). Bob can't wander off to another site, and nothing on those computers can be sent anywhere else. |
 | **A new computer for every visit** | Two fresh Sprites per visit, deleted at the end. Nothing carries over from one app to the next. |
 | **Name-limited tokens** | His token can only make and delete Sprites named `nb-…`. It can't even see the Sprite Bob lives on. |
 | **Connectors** | Pinecone, GitHub, AgentMail, Box, Deepgram and the model are all called through the gateway, and only from Bob's home. No key is on any Sprite. |
@@ -35,7 +35,7 @@ Three things we found out building it. Each one changed the design.
 
 - **A locked network re-signs HTTPS, and browsers don't trust it.** Once a Sprite's network is locked, its HTTPS traffic is re-signed with a certificate the Sprite trusts. Chromium keeps its own list, so every page failed with a certificate error. [`src/trust.js`](src/trust.js) copies the Sprite's extra certificate authorities into the browser's own store. Checking stays on.
 - **A deleted Sprite keeps counting for a little while.** On the Free plan's three Sprites, a visit straight after another was refused with "no room" (402), because the last pair hadn't really gone yet. Bob now waits until they're gone, and waits for room instead of failing ([`src/computers.js`](src/computers.js)).
-- **The order matters: install, lock, checkpoint, fork.** Alice installs the browser while she can still reach the internet. Then her network is locked to your app, and only then is she checkpointed. Bob, forked from that, starts with the browser and the lock already in place. He never had a way out to lose.
+- **The order matters: install, lock, checkpoint, fork.** Alice installs the browser while she can still reach the internet. Then her network is locked to your app and the services it uses, and only then is she checkpointed. Bob, forked from that, starts with the browser and the lock already in place. He never had a way out to lose.
 
 ## What it's like to have him
 
@@ -71,7 +71,7 @@ No. He only goes where he's invited.
 - **You prove the app is yours, every time.** He looks for your code at `/.well-known/nosybob.txt` before every visit, not just the first. Take the file down and he stops coming. After two nights without it, he forgets the app.
 - **Only public https addresses.** Never an internal name, a private network or a cloud metadata address. The name is looked up before he goes.
 - **He does what any new user could, and nothing more.** He signs up, saves a note, then tries the pages and requests Alice's own visit produced, and the download or export links she's shown. He never guesses addresses or counts through ids. He won't press anything that deletes, pays, buys, invites or logs out.
-- **The computers that open your app hold nothing.** They can reach your app and nothing else, and they have no connector access. If your app tried to trick his browser, there's nothing there to steal.
+- **The computers that open your app hold nothing.** They can reach your app and the services it uses, nothing else, and they have no connector access. If your app tried to trick his browser, there's nothing there to steal.
 - **A few visits a day.** Each visitor gets three live runs a day, and sixty between everybody.
 - **He keeps very little.** Never what a note said, and never anyone's ids. Pictures of apps that aren't his practice apps are deleted after a day. The inboxes and computers are deleted after every visit. Lessons learned on a stranger's app are never kept.
 
@@ -101,7 +101,8 @@ sequenceDiagram
   participant B as Bob's Sprite
   participant App as Your app
   Home->>A: make it, install Chromium
-  Home->>A: lock its network to your app, save a checkpoint
+  Home->>A: open your front page once, note the hosts it uses
+  Home->>A: lock its network to your app and those, save a checkpoint
   Home->>B: fork Bob from that checkpoint
   A->>App: sign up, save a private note with a random word
   B->>App: sign up as himself, then try her link, her id and her requests
@@ -112,7 +113,7 @@ sequenceDiagram
   Home->>B: delete
 ```
 
-1. Alice gets a new Sprite. It installs Chromium, then its network is locked so it can only reach your app.
+1. Alice gets a new Sprite. It installs Chromium and opens your front page once to see which other hosts it uses (a Supabase project, a sign-in service, a CDN). Then its network is locked so it can only reach your app and those.
 2. Bob's Sprite is forked from Alice's checkpoint before she does anything. They start identical and share nothing after.
 3. Alice signs up, with a code from her own inbox if the app asks for one. She saves a private note with a random word in it and checks she can read it back. Bob does the same with his own.
 4. Bob tries her link, her id, every request her page made and any download link she was shown, signed in as himself. Then somebody with no account tries the same. Her own sign-in is never replayed.
@@ -180,8 +181,8 @@ npm test
 
 ## Limits
 
-- CAPTCHAs and Google-only sign-in stop him, and he says so. So does an emailed link that goes to another site, because his computer can only reach your app.
-- If your app keeps its data on another host (a Supabase project, say), his locked network can't reach it yet.
+- CAPTCHAs and Google-only sign-in stop him, and he says so. So does an emailed link that goes to another site, because his computer can only reach your app and the services it uses.
+- If your app keeps its data on another host, the lock lets it through when your front page calls it or names it in its scripts. Supabase, Firebase, Convex, Appwrite, Clerk, Cognito and a few others are recognised in scripts. A backend nobody can see from the front page stays locked out, and the visit says so instead of passing.
 - A visit takes about 80 seconds, and 45 of those are setting up two browsers.
 - He knows the "someone else can read it" kind of bug. He doesn't look for others.
 - Besides his practice apps, he has been round ten apps written blind by another agent (above). Apps written by other people are next.

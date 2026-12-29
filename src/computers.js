@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { Person } from './person.js';
+import { safeOrigin } from './safe.js';
 const HANDS = '/home/sprite/.nosybob/hands.mjs';
 const pair = () => {
   const tag = randomBytes(4).toString('hex');
@@ -34,8 +35,9 @@ async function twoSprites(fly, origin, prepare, fn, say = () => {}) {
   try {
     await room(fly, () => fly.create(names.alice));
     made.push(names.alice);
-    await prepare(names.alice);
-    await fly.allowOnly(names.alice, new URL(origin).hostname);
+    const got = await prepare(names.alice),
+      also = Array.isArray(got) ? got.filter(h => typeof h === 'string') : []; // only the browser setup looks for other hosts
+    await fly.allowOnly(names.alice, [new URL(origin).hostname, ...also]);
     say('Her internet is locked');
     await fly.checkpoint(names.alice, 'before-anything');
     say('Saved a checkpoint');
@@ -56,7 +58,9 @@ export const withComputers = (fly, origin, fn) =>
   twoSprites(
     fly,
     origin,
-    s => fly.write(s, HANDS, file('hands.js')),
+    async s => {
+      await fly.write(s, HANDS, file('hands.js'));
+    },
     names => {
       const hands = (sprite, jar) => async req =>
         JSON.parse(await fly.exec(sprite, ['node', HANDS, JSON.stringify({ jar: `/home/sprite/.nosybob-${jar}.json`, ...req })]));
@@ -79,7 +83,8 @@ export const withBrowsers = (fly, origin, fn, say = () => {}) =>
     async s => {
       say('Alice has a computer');
       await fly.exec(s, ['mkdir', '-p', DIR]); // made by the sprite user, so npm can write there
-      for (const f of ['eyes.js', 'window.js', 'ask.js', 'trust.js', 'stack.js']) await fly.write(s, `${DIR}/${f}`, file(f));
+      for (const f of ['eyes.js', 'window.js', 'ask.js', 'trust.js', 'stack.js', 'hosts.js'])
+        await fly.write(s, `${DIR}/${f}`, file(f));
       // Uploaded files belong to root and npm must be able to rewrite this one, so the sprite user makes it.
       await fly.exec(s, ['sh', '-c', `echo '{"type":"module"}' > ${DIR}/package.json`]);
       await fly.exec(s, ['npm', 'install', '--prefix', DIR, '--no-audit', '--no-fund', '--no-update-notifier', LIB], {
@@ -92,9 +97,24 @@ export const withBrowsers = (fly, origin, fn, say = () => {}) =>
         { timeout_ms: 280_000, env },
       );
       await fly.exec(s, ['sudo', 'apt-get', 'install', '-y', '-q', 'libnss3-tools'], { timeout_ms: 120_000 }); // certutil, for trust.js
+      // While she can still reach anything: the hosts your app's own page uses, like its database or sign-in service.
+      // Each has to be a real public address, the same test your app's own address passed.
+      const also = [];
+      try {
+        const seen = JSON.parse(
+          await fly.exec(s, ['node', `${DIR}/hosts.js`], { timeout_ms: 60_000, env: { ...env, APP: new URL(origin).origin } }),
+        );
+        for (const h of Array.isArray(seen) ? seen : [])
+          if (typeof h === 'string' && also.length < 12)
+            try {
+              await safeOrigin(h);
+              also.push(h);
+            } catch {}
+      } catch {}
       const node = (await fly.exec(s, ['node', '-p', 'process.execPath'])).trim(); // services don't get the usual PATH
       await fly.service(s, 'window', { argv: [node, `${DIR}/window.js`], env: { APP: new URL(origin).origin, ...env } });
       say('Alice has a browser');
+      return also;
     },
     names => {
       say('Bob has the same one');

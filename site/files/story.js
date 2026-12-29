@@ -11,7 +11,7 @@ export const STAGE = {
   computer: 'Alice gets a brand new computer, a Sprite on Fly.',
   installing: 'Putting a browser on it. This is the slow part.',
   browser: 'Her browser is ready.',
-  locked: 'Her internet is locked. She can reach this one app and nothing else.',
+  locked: 'Her internet is locked. She can reach this app and the services it uses, nothing else.',
   saved: 'Her computer is saved as a checkpoint.',
   forked: 'Bob gets an exact copy of that checkpoint.',
 };

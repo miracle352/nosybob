@@ -60,7 +60,10 @@ export class Sprites {
   remove = name => this.call('DELETE', this.at(name));
   write = (name, path, data) =>
     this.call('PUT', this.at(name, `/fs/write?path=${encodeURIComponent(path)}&mkdirParents=true`), data, { raw: true });
-  allowOnly = (name, domain) => this.call('POST', this.at(name, '/policy/network'), { rules: [{ action: 'allow', domain }] });
+  allowOnly = (name, domains) =>
+    this.call('POST', this.at(name, '/policy/network'), {
+      rules: [...new Set([].concat(domains))].map(domain => ({ action: 'allow', domain })),
+    });
   checkpoint = (name, id) => this.call('POST', this.at(name, '/checkpoint'), { id });
   fork = (from, id, to) => this.call('POST', this.at(from, '/fork'), { id, new_sprite_name: to });
   async exec(name, argv, { timeout_ms = 60_000, env } = {}) {
