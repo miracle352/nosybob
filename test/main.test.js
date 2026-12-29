@@ -24,18 +24,38 @@ test('a whole night on the real start-up file, and the desk the morning after', 
       ? "I got into Dear Diary, and that's new. Check who owns a page before you send it."
       : '{"say":"Ask me about the diary."}',
   );
+  // Box: records the folders it's asked for and the files put in them.
+  const box = { folders: [], files: [] },
+    boxSrv = http.createServer(async (q, r) => {
+      const b = [];
+      for await (const c of q) b.push(c);
+      const t = Buffer.concat(b).toString('latin1');
+      if (q.url === '/2.0/folders') {
+        const { name, parent } = JSON.parse(t);
+        box.folders.push({ name, parent: parent.id });
+        return r.end(JSON.stringify({ id: `f${box.folders.length}` }));
+      }
+      const at = JSON.parse(/name="attributes"\r\n\r\n(.*?)\r\n/.exec(t)[1]);
+      box.files.push({ name: at.name, parent: at.parent.id, jpg: t.includes('image/jpeg') });
+      r.writeHead(201);
+      r.end('{"entries":[{}]}');
+    });
   // The gateway hands each call to the right service, like Fly's does.
-  const to = { pinecone: pine.url, custom_api: model.url, agentmail: post.url };
+  const to = { pinecone: pine.url, custom_api: model.url, agentmail: post.url, box: await listen(boxSrv) };
   const gateway = http.createServer(async (q, r) => {
     if (q.url === '/list')
       return r.end(JSON.stringify({ connections: Object.keys(to).map(provider => ({ provider, id: 'x1' })) }));
     const [, name, rest] = /^\/(\w+)\/x1(.*)$/.exec(q.url);
-    let b = '';
-    for await (const c of q) b += c;
+    const parts = [];
+    for await (const c of q) parts.push(c);
+    const b = Buffer.concat(parts);
     const a = await fetch(to[name] + rest, {
       method: q.method,
-      headers: { 'content-type': 'application/json', 'x-pinecone-api-version': q.headers['x-pinecone-api-version'] ?? '' },
-      body: b || undefined,
+      headers: {
+        'content-type': q.headers['content-type'] ?? 'application/json',
+        'x-pinecone-api-version': q.headers['x-pinecone-api-version'] ?? '',
+      },
+      body: b.length ? b : undefined,
     });
     r.writeHead(a.status, { 'content-type': 'application/json' });
     r.end(await a.text());
@@ -63,7 +83,7 @@ test('a whole night on the real start-up file, and the desk the morning after', 
       night = async method =>
         (await fetch(base + 'nightly', { method, headers: { 'x-night': readFileSync(`${dir}/nightkey`, 'utf8') } })).json();
     for (let i = 0; !said.includes('home on') && i < 100; i++) await new Promise(r => setTimeout(r, 100));
-    assert.match(said, /runs on\. connectors: pinecone, custom_api, agentmail/);
+    assert.match(said, /runs on\. connectors: pinecone, custom_api, agentmail, box/);
     await night('POST');
     while ((await night('GET')).busy) await new Promise(r => setTimeout(r, 300));
     const guest = await (await fetch(base + 'desk')).json();
@@ -81,7 +101,21 @@ test('a whole night on the real start-up file, and the desk the morning after', 
     ).headers
       .get('set-cookie')
       .split(';')[0];
-    assert.equal((await (await fetch(base + 'desk', { headers: { cookie } })).json()).name, 'Ada');
+    const mine = await (await fetch(base + 'desk', { headers: { cookie } })).json();
+    assert.equal(mine.name, 'Ada');
+    // Box: a case file for the diary, with the report and the picture that proves he got in.
+    for (let i = 0; !box.files.some(f => f.jpg) && i < 50; i++) await new Promise(r => setTimeout(r, 100));
+    assert.deepEqual(
+      box.folders.map(f => f.name),
+      ['Nosy Bob', 'Dear Diary'],
+      said,
+    );
+    const diaryFolder = mine.apps[0].box;
+    assert.equal(typeof diaryFolder, 'string');
+    assert.ok(box.files.some(f => f.parent === diaryFolder && /leaked .{8}\.txt$/.test(f.name)));
+    assert.ok(box.files.some(f => f.parent === diaryFolder && /proof\.jpg$/.test(f.name) && f.jpg));
+    assert.equal(guest.apps[0].box === true || guest.apps[0].box === false, true);
+    assert.equal((await (await fetch(base + 'desk')).json()).apps[0].box, true);
     const checked = await new Promise(r =>
       execFile(process.execPath, [new URL('../src/mailcheck.js', import.meta.url).pathname], { env }, (e, out) => r(out)),
     );
@@ -91,7 +125,7 @@ test('a whole night on the real start-up file, and the desk the morning after', 
     assert.doesNotMatch(said, /Error|undefined/);
   } finally {
     me.kill();
-    for (const s of [fly.srv, app, gateway]) {
+    for (const s of [fly.srv, app, gateway, boxSrv]) {
       s.close();
       s.closeAllConnections();
     }

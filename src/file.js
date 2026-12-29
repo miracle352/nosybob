@@ -1,4 +1,6 @@
-// Box. One folder, one plain report per run. Says what was checked and when, never what the note said.
+// Box: a case file for each app. A folder per app inside "Nosy Bob", and for every visit a plain report, plus the picture
+// that proves it when he got in. Says what was checked and when, never what the note said. Bob deletes pictures of
+// your app from his own Sprite after a day, so this is the copy that stays, in your own Box.
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { verdict } from './runs.js';
@@ -23,7 +25,7 @@ export function report(r, notes = []) {
   ].join('\n');
   return text + `\nSHA-256 of everything above: ${createHash('sha256').update(text).digest('hex')}\n`;
 }
-export function makeFiler({ url, folder = 'Nosy Bob', pause = 1500 }) {
+export function makeFiler({ url, folder = 'Nosy Bob', pause = 1500, picture = () => null, label }) {
   const call = async (path, o = {}) => {
     const r = await fetch(url + path, { signal: AbortSignal.timeout(20_000), ...o }),
       t = await r.text();
@@ -39,38 +41,63 @@ export function makeFiler({ url, folder = 'Nosy Bob', pause = 1500 }) {
       return again(f, left - 1);
     }
   }; // its sign-in is sometimes briefly unreachable
-  let id;
-  const where = () =>
-    (id ??= (async () => {
-      try {
-        return (
-          await again(() =>
-            call('/2.0/folders', {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ name: folder, parent: { id: '0' } }),
-            }),
-          )
-        ).id;
-      } catch (e) {
-        if (e.status !== 409) throw e;
-        const c = JSON.parse(e.body).context_info?.conflicts;
-        return (Array.isArray(c) ? c[0] : c).id;
-      }
-    })().catch(e => {
-      id = null;
-      throw e;
-    }));
-  return async (r, notes) => {
-    const parent = await where(),
-      name = `${r.at.slice(0, 16).replace(':', '-')} ${verdict(r.results)} ${r.id.slice(0, 8)}.txt`,
-      form = new FormData();
+  const folders = new Map(),
+    // Box won't take slashes in a name, and wants it short.
+    tidy = s =>
+      String(s)
+        .replace(/[\\/]+/g, '-')
+        .trim()
+        .slice(0, 120) || 'An app',
+    within = (name, parent) => {
+      const key = `${parent}/${name}`;
+      if (!folders.has(key))
+        folders.set(
+          key,
+          (async () => {
+            try {
+              return (
+                await again(() =>
+                  call('/2.0/folders', {
+                    method: 'POST',
+                    headers: { 'content-type': 'application/json' },
+                    body: JSON.stringify({ name, parent: { id: parent } }),
+                  }),
+                )
+              ).id;
+            } catch (e) {
+              if (e.status !== 409) throw e;
+              const c = JSON.parse(e.body).context_info?.conflicts;
+              return (Array.isArray(c) ? c[0] : c).id;
+            }
+          })().catch(e => {
+            folders.delete(key);
+            throw e;
+          }),
+        );
+      return folders.get(key);
+    };
+  const put = (parent, name, body, type) => {
+    const form = new FormData();
     form.append('attributes', JSON.stringify({ name, parent: { id: parent } }));
-    form.append('file', new Blob([report(r, notes)], { type: 'text/plain' }), name);
-    await again(() => call('/upload/files/content', { method: 'POST', body: form })).catch(e => {
-      if (e.status !== 409) throw e;
+    form.append('file', new Blob([body], { type }), name);
+    return again(() => call('/upload/files/content', { method: 'POST', body: form })).catch(e => {
+      if (e.status !== 409) throw e; // an earlier try did land
     });
-    /* 409: an earlier try did land */ return { name };
+  };
+  return async (r, notes) => {
+    const app = tidy(label?.(r) ?? new URL(r.origin).hostname),
+      parent = await within(app, await within(folder, '0')),
+      v = verdict(r.results),
+      base = `${r.at.slice(0, 16).replace('T', ' ').replace(':', '-')} ${v} ${r.id.slice(0, 8)}`,
+      name = `${base}.txt`;
+    await put(parent, name, report(r, notes), 'text/plain');
+    let proof = null;
+    if (v === 'leaked')
+      try {
+        proof = await picture(r);
+      } catch {}
+    if (proof) await put(parent, `${base} proof.jpg`, proof, 'image/jpeg');
+    return { name, folder: parent, app, ...(proof && { proof: `${base} proof.jpg` }) };
   };
 }
 // Fly sometimes can't reach Box's sign-in for a while. Reports wait on disk and go up when it's back.

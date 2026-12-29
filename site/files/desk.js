@@ -437,6 +437,9 @@ function more(a) {
     );
   side.append(list);
   if (a.issueOpen) side.append(linkButton(`Issue #${a.issue.split('/').pop()} on GitHub`, a.issue, 'chip', true));
+  // Every visit is filed in Box: a report, and the picture when he got in. The folder is yours, so only you get the link.
+  if (typeof a.box === 'string') side.append(linkButton('Case file in Box', `https://app.box.com/folder/${a.box}`, 'chip', true));
+  else if (a.box) side.append(el('p', "Every visit is filed in his owner's Box, with the picture when he got in.", 'fine'));
   if (a.stack) side.append(el('p', `Built with ${a.stack}, so that's what the fix is for.`));
   if (me.you === 'owner' && a.allowed.length)
     side.append(

@@ -73,7 +73,7 @@ No. He only goes where he's invited.
 - **He does what any new user could, and nothing more.** He signs up, saves a note, then tries the pages and requests Alice's own visit produced, and the download or export links she's shown. He never guesses addresses or counts through ids. He won't press anything that deletes, pays, buys, invites or logs out.
 - **The computers that open your app hold nothing.** They can reach your app and the services it uses, nothing else, and they have no connector access. If your app tried to trick his browser, there's nothing there to steal.
 - **A few visits a day.** Each visitor gets three live runs a day, and sixty between everybody.
-- **He keeps very little.** Never what a note said, and never anyone's ids. Pictures of apps that aren't his practice apps are deleted after a day. The inboxes and computers are deleted after every visit. Lessons learned on a stranger's app are never kept.
+- **He keeps very little.** Never what a note said, and never anyone's ids. Pictures of apps that aren't his practice apps are deleted from his Sprite after a day, and the copy you keep is the one in your own Box. The inboxes and computers are deleted after every visit. Lessons learned on a stranger's app are never kept.
 
 The full list, with where each one lives in the code: [SAFETY.md](SAFETY.md).
 
@@ -108,7 +108,7 @@ sequenceDiagram
   B->>App: sign up as himself, then try her link, her id and her requests
   B->>App: the same again with no account at all
   Note over Home: plain code looks for the word in everything the app sent back
-  Home->>Home: verdict, morning note, memory, GitHub issue, Box report
+  Home->>Home: verdict, morning note, memory, GitHub issue, Box case file
   Home->>A: delete
   Home->>B: delete
 ```
@@ -152,7 +152,7 @@ All keys stay with Fly. The Sprite only ever calls the connector gateway. Every 
 - **Nous Research** (custom API connector): the model he talks with
 - **GitHub**: his issues
 - **AgentMail**: a real inbox each for Alice and Bob, made for one visit and deleted after it. If your app emails a code or a link before it lets anybody in, plain code finds it in the email and uses it. The email never goes to an AI and the code is never written down. The free plan's three inboxes are enough, he needs two at a time
-- **Box**: a plain report of every visit, in a "Nosy Bob" folder. If Box is unreachable the reports wait and go up later
+- **Box**: a case file for every app. Inside a "Nosy Bob" folder each app gets its own folder, and every visit files a plain report (what was tried, what happened, the fix, and a SHA-256 of all of it) plus the picture that proves it when he got in. Bob deletes pictures of your app from his own Sprite after a day, so your Box keeps the copy. The desk links each app to its folder. If Box is unreachable the reports wait and go up later
 - **Deepgram**: his ears and his voice. Press the mic on his desk and talk: Deepgram's speech recognition writes it down (listening out for the names of your apps), and when you spoke, he answers out loud. `node up.js` checks both ways for real: he says a sentence, listens to his own recording, and has to hear it back
 
 ## Get your own

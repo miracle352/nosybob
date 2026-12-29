@@ -110,6 +110,8 @@ export class Regulars {
       days: open ? Math.floor((Date.now() - Date.parse(open)) / DAY) + 1 : 0,
       last: last?.run,
       issueOpen: !!a.issue && !a.issue.closed,
+      // Its case file in Box: the folder for you, only that there is one for anybody else.
+      box: owner ? (a.box ?? null) : !!a.box,
       allowed: a.allowed ?? [],
       found: last?.found ?? [],
       stack: last?.stack ?? null,

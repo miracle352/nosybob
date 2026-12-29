@@ -43,7 +43,20 @@ const links = await connectors(GATEWAY);
 const brain = links.custom_api && makeBrain({ url: links.custom_api }),
   model = links.custom_api && makeModel({ url: links.custom_api });
 const memory = links.pinecone && makeMemory({ url: links.pinecone }),
-  filer = links.box && makeFiler({ url: links.box }),
+  filer =
+    links.box &&
+    makeFiler({
+      url: links.box,
+      // The picture that proves it: Bob's (or a stranger's) screen with Alice's note on it.
+      picture: r => {
+        const s = r.events?.findLast(e => e.type === 'shot' && e.who !== 'alice' && e.box && e.shot);
+        return s ? runs.shot(r.id, String(s.shot)) : null;
+      },
+      label: r => {
+        const a = r.regular && regulars.all.find(x => x.id === r.regular);
+        return a ? regulars.title(a) : `Visits - ${new URL(r.origin).hostname}`;
+      },
+    }),
   voice = links.deepgram && makeVoice({ dir: `${DATA}/voice`, url: links.deepgram }),
   ears = links.deepgram && makeEars({ url: links.deepgram });
 const mail = links.agentmail && makeMail({ url: links.agentmail });
@@ -111,8 +124,15 @@ const tray =
     file: `${DATA}/box.json`,
     filer,
     find: id => runs.all.get(id),
-    filed: (r, f) =>
-      ['done', 'stopped'].includes(r.state) ? runs.late(r, { type: 'filed', ...f }) : runs.tell(r, { type: 'filed', ...f }),
+    filed: (r, f) => {
+      // The desk links each app to its folder in your Box.
+      const a = r.regular && regulars.all.find(x => x.id === r.regular);
+      if (a && f.folder && a.box !== f.folder) {
+        a.box = f.folder;
+        regulars.save();
+      }
+      ['done', 'stopped'].includes(r.state) ? runs.late(r, { type: 'filed', ...f }) : runs.tell(r, { type: 'filed', ...f });
+    },
   });
 tray?.empty();
 
