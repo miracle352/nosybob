@@ -841,6 +841,12 @@ function render() {
     hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
   document.body.dataset.you = me.you;
   $('guest').hidden = mine;
+  // The quickest way in for a visitor: an app that leaks, where he has to work out odd buttons. Any free one will do.
+  const show =
+    me.apps.find(a => !a.busy && /helpdesk/i.test(a.title)) ?? me.apps.find(a => !a.busy && a.nights[0]?.verdict === 'leaked');
+  $('watch').hidden = !me.can.go || !show;
+  if (show) $('watch').textContent = `Watch him get into ${show.title}`;
+  $('watch').onclick = () => show && say(`Go to ${show.title} now`);
   $('note').querySelector('h1').textContent = mine ? `${hello}${me.name ? `, ${me.name}` : ''}.` : 'His latest note';
   $('words').textContent = n.text;
   $('when').textContent = n.at
@@ -970,6 +976,14 @@ if (!/^bob-[0-9a-f]{24}$/.test(code ?? '')) {
 }
 $('code').textContent = code;
 $('copy').onclick = e => copy(code, e.target);
+$('toyours').onclick = e => {
+  e.preventDefault();
+  $('add').scrollIntoView({
+    block: 'start',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+  });
+  setTimeout(() => $('app').focus({ preventScroll: true }), 500);
+};
 $('new').onsubmit = async e => {
   e.preventDefault();
   const b = $('new').querySelector('.big');
