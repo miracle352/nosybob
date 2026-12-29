@@ -285,7 +285,7 @@ for (const h of all('h2.fit'))
 }
 
 // You be Bob
-{
+if ($('peek')) {
   const sec = $('peek'),
     text =
       'Dear diary. I told everyone I was ill on Friday. I was at a job interview. I got it. I start on the 12th and nobody here knows yet. Please let me tell them first.'.split(
@@ -353,7 +353,7 @@ const along = sec => {
   const b = sec.getBoundingClientRect();
   return clamp(-b.top / (b.height - innerHeight));
 };
-{
+if ($('walk')) {
   const sec = $('walk'),
     sheet = new Image();
   sheet.decoding = 'async';
@@ -401,7 +401,7 @@ const along = sec => {
 }
 
 // One number
-{
+if ($('number')) {
   const sec = $('number'),
     [dark, lit] = all('.side', sec),
     roll = f => {
@@ -900,6 +900,7 @@ fetch('/api/desk')
   .then(d => {
     if (!d?.note?.at) return;
     const f = $('lastnote');
+    if (!f) return;
     f.querySelector('blockquote').textContent = d.note.text;
     f.querySelector('figcaption').textContent =
       `The last note he left, on ${new Date(d.note.at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}, about his four practice apps.`;

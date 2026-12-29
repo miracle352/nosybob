@@ -84,3 +84,7 @@ footer{position:relative;overflow:hidden;padding:0 var(--side) 1.8rem}footer .fi
 @media(max-width:760px){#stage,#card,#bar,#keys{width:100%}body{font-size:1.0625rem}nav a:not(.go){display:none}#top{padding-bottom:1.4rem}#top .foot{flex-direction:column;align-items:start}#stage{grid-template-columns:1fr;max-width:26rem;gap:3.4rem}#hole{bottom:auto;top:50%;transform:translate(-50%,-50%);width:8.4rem}.slip{padding-left:1.1rem}figure figcaption{font-size:.72rem}.cols,#kit li{grid-template-columns:1fr}#all li{grid-template-columns:1fr}.end{flex-direction:column}#kit li.on b,#kit li:hover b{font-variation-settings:"wdth" 84,"wght" 900}#go div{flex-direction:column}#send{gap:42vh}#walk{height:320vh}#tape span{font-size:1.1rem}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important;animation:none!important}}
 @media(max-width:620px){#beat{grid-template-columns:1fr}}
+
+.end{flex-wrap:wrap}.end .links{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;margin-bottom:.4rem}.end .links a{color:var(--soft);text-decoration:none;border-bottom:2px solid var(--flame);padding-bottom:.1rem}.end .links a:hover{color:var(--flame)}
+#sprite p.more{margin-top:1.6rem}#sprite p.more a{color:inherit;font-weight:600;text-decoration:none;border-bottom:2px solid var(--flame)}
+#rounds #lastnote{margin-top:2.4rem}#rounds .acts{margin-top:2rem}
