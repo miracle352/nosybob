@@ -33,7 +33,7 @@ export function makeDesk({
     io.writeFileSync(talkFile, JSON.stringify(talk), { mode: 0o600 });
   };
   const spoken = new Map(), // his spoken answers, for ten minutes
-    found = new Map(); // what visitors searched for, for five minutes
+    found = new Map(); // what visitors searched for, for a minute
   let used = new Map(),
     since = Date.now();
   const spend = (who, isOwner) => {
@@ -155,13 +155,13 @@ export function makeDesk({
       }
       if (method === 'GET' && what === 'search') {
         // The desk shows an example search to every visitor who scrolls down, so a visitor's question is answered once
-        // and kept for a few minutes. The owner always gets a fresh answer.
+        // and kept for a minute. The owner always gets a fresh answer.
         const q = String(query.get('q') ?? '')
             .trim()
             .toLowerCase()
             .slice(0, 300),
           kept = !isOwner && found.get(q);
-        if (kept && Date.now() - kept.at < 300_000) return reply(200, { hits: kept.hits });
+        if (kept && Date.now() - kept.at < 60_000) return reply(200, { hits: kept.hits });
         spend(who, isOwner);
         const hits = await bob.search(q, isOwner);
         if (!isOwner) found.set(q, { at: Date.now(), hits });

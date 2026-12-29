@@ -782,18 +782,29 @@ async function done(id) {
 function hits(list) {
   const NAME = { nights: 'A visit', fixes: 'A fix', ways: 'A trick', owner: 'You told him' },
     nth = r => `${r}${['th', 'st', 'nd', 'rd'][r % 100 > 10 && r % 100 < 14 ? 0 : r % 10] ?? 'th'}`;
+  // Plain words only: the shapes like (GET /notes/:id) are for him, not for you.
+  const plain = s => String(s ?? '').replace(/\s*\((?:GET|POST|PUT|PATCH|DELETE|PAGE|LIST|LINK)\b[^)]*\)/g, '');
+  // The three best, and the rest on request, so the page doesn't end in a wall of text.
+  const FIRST = 3,
+    said = new Set();
+  // Two visits that read the same say nothing new, so only the first is shown.
+  list = list.filter(h => {
+    const k = `${h.shelf}|${plain(h.body ?? h.label)}`;
+    return !said.has(k) && said.add(k);
+  });
   $('hits').replaceChildren(
     ...list.map((h, i) => {
       const li = el('li'),
         p = el('p');
       li.style.setProperty('--i', i);
+      if (i >= FIRST) li.hidden = true;
       p.append(
         el('b', NAME[h.shelf] + '. '),
         h.shelf === 'ways'
           ? `To ${h.goal[0].toLowerCase() + h.goal.slice(1)}, press "${h.label}". ${h.who} worked that out${h.at ? ` on ${day(h.at)}` : ''}.`
           : h.shelf === 'fixes'
-            ? `${h.body} ${h.fix}`
-            : h.body,
+            ? plain(`${h.body} ${h.fix}`)
+            : plain(h.body),
       );
       li.append(p);
       const r = el('div', '', 'rank');
@@ -813,6 +824,19 @@ function hits(list) {
     }),
   );
   if (!list.length) $('hits').append(el('li', 'Nothing about that yet.'));
+  if (list.length > FIRST) {
+    const li = el('li', '', 'more'),
+      b = button(
+        `Show ${list.length - FIRST} more`,
+        () => {
+          for (const x of $('hits').children) x.hidden = false;
+          li.remove();
+        },
+        'chip',
+      );
+    li.append(b);
+    $('hits').append(li);
+  }
 }
 // The first time his memory comes into view, it shows what the example finds, so nobody has to guess what to type.
 new IntersectionObserver(([e], o) => {
