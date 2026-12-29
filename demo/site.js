@@ -95,6 +95,15 @@ const desk = makeDesk({
   check: async a => new URL(a).origin,
   owned: owns,
 });
-home({ runs, regulars, desk, voice, nightKey: NIGHT_KEY, practice }).listen(PORT, () =>
+// LOCAL_APPS=1 lets you give him an app on this computer (an http://127.0.0.1 address), which Fly never would.
+home({
+  runs,
+  regulars,
+  desk,
+  voice,
+  nightKey: NIGHT_KEY,
+  practice,
+  ...(process.env.LOCAL_APPS && { check: async t => new URL(t).origin }),
+}).listen(PORT, () =>
   console.log(`http://127.0.0.1:${PORT}\nYour desk: http://127.0.0.1:${PORT}/desk#t=${makeTicket(DATA)}`),
 );

@@ -669,7 +669,94 @@ function live(a) {
   }
   return box;
 }
+/* A visitor's own app: one visit now, watched right here, then he can come back every night */
+const post = async (path, body) => {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+    j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error ?? 'That did not work.');
+  return j;
+};
+let yours = null;
+async function visitYours(url) {
+  const j = await post('/api/runs', { app: url, code }),
+    origin = new URL(/^\w+:\/\//.test(url) ? url : `https://${url}`).origin,
+    a = { id: `yours-${j.id}`, title: new URL(origin).host, run: j.id, busy: true };
+  yours = { ...a, origin };
+  const box = $('yours');
+  box.replaceChildren(
+    el(
+      'h3',
+      j.ahead ? `He's going to ${a.title} after ${j.ahead} other visit${j.ahead > 1 ? 's' : ''}.` : `He's at ${a.title} now.`,
+    ),
+    live(a),
+  );
+  box.hidden = false;
+  box.scrollIntoView({ block: 'nearest' });
+  speak('bob', `I'm off to ${a.title}. Watch here. Give me about a minute and a half.`, true);
+  act('follow', `He's at ${a.title}.`);
+}
+async function yoursDone() {
+  const a = yours,
+    box = $('yours');
+  let r;
+  try {
+    r = await (await fetch(`/api/runs/${a.run}`)).json();
+  } catch {
+    return rest();
+  }
+  const got = (r.results ?? []).filter(x => x.verdict === 'leaked'),
+    head = {
+      leaked: 'He got in.',
+      held: "He couldn't get in this time.",
+      unfinished: "He got lost, so don't count it as a pass.",
+    }[r.verdict],
+    list = el('ul', '', 'found');
+  for (const x of got.slice(0, 6)) list.append(el('li', x.check.replace(/ asks for (GET|POST) /, ' asks the server for ')));
+  const stay = button(
+    'Have him come back every night',
+    async e => {
+      e.target.disabled = true;
+      try {
+        const reg = await post('/api/regulars', { app: a.origin, code });
+        e.target.replaceWith(
+          el('p', `He'll be back at ${a.title} tonight, and every night while your code is there.`),
+          linkButton("Your app's notebook", `/?app=${reg.id}`, 'chip'),
+        );
+        speak('bob', `Deal. I'll go back to ${a.title} every night.`, true);
+      } catch (x) {
+        e.target.textContent = x.message;
+        e.target.disabled = false;
+      }
+    },
+    'chip dark',
+  );
+  box.replaceChildren(el('h3', `${a.title}: ${head}`), ...(got.length ? [list] : []), stay);
+  // The picture that proves it, with Alice's note circled, like his own apps get.
+  if (r.verdict === 'leaked')
+    proof(a.run)
+      .then(p => {
+        if (!p?.box) return;
+        const f = el('figure', '', 'pic');
+        f.append(...framed(p, `Alice's private note on ${p.who === 'bob' ? "Bob's" : "a stranger's"} screen in ${a.title}`));
+        f.append(el('figcaption', p.who === 'bob' ? "Bob's screen, signed in as himself" : 'No account at all'));
+        list.after(f);
+      })
+      .catch(() => {});
+  speak(
+    'bob',
+    r.verdict === 'leaked'
+      ? `I'm back from ${a.title}. I got in. ${got[0] ? `${got[0].check}.` : ''}`
+      : r.verdict === 'held'
+        ? `I'm back from ${a.title}. I couldn't get in this time. That isn't a promise it's safe.`
+        : `I'm back from ${a.title}. I got lost, so don't count that as a pass.`,
+    true,
+  );
+  act({ leaked: 'look', held: 'soaked', unfinished: 'stuck' }[r.verdict] ?? 'idle', head ?? '');
+  await wait(5200);
+  rest();
+}
 async function done(id) {
+  if (String(id).startsWith('yours-')) return yoursDone();
   await refresh();
   const a = me.apps.find(a => a.id === id),
     n = a?.nights[0];
@@ -770,12 +857,15 @@ function render() {
   $('list').replaceChildren(...me.apps.map(appRow));
   $('post').textContent = me.can.mail
     ? "If your app emails a code or a link when people sign up, that's fine. He and Alice bring their own inboxes and throw them away after."
-    : 'If your app emails a code when people sign up, connect AgentMail on your Fly dashboard first. Without an inbox he gets stuck there.';
+    : me.you === 'owner'
+      ? 'If your app emails a code when people sign up, connect AgentMail on your Fly dashboard first. Without an inbox he gets stuck there.'
+      : "If your app emails a code when people sign up, he'll get stuck there for now, and he'll say so.";
   mic.hidden = !(me.can.hear && canHear);
   if (!rec && !$('ask').classList.contains('busy')) $('say').placeholder = hint();
-  $('new').hidden = !mine;
-  $('notyours').hidden = mine;
-  $('add').querySelector('h2').textContent = mine ? 'Give him an app' : 'Try him on your own app';
+  // Everybody can give him their app. Yours stays for good; a visitor's gets one visit now, then can stay.
+  $('repoline').hidden = !mine;
+  $('guestline').hidden = mine;
+  $('new').querySelector('.big').textContent = mine ? 'Let him in' : 'Send him now';
   $('memory').hidden = !me.can.remember;
   $('told').hidden = !mine;
   $('leave').hidden = !mine;
@@ -886,6 +976,12 @@ $('new').onsubmit = async e => {
   b.disabled = true;
   $('said').textContent = 'Looking for your code.';
   try {
+    if (me?.you !== 'owner') {
+      await visitYours($('app').value);
+      $('said').textContent = '';
+      b.disabled = false;
+      return;
+    }
     const a = await api('/apps', { app: $('app').value, code, repo: $('repo').value.trim() });
     $('said').textContent = '';
     $('new').reset();

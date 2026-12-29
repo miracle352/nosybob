@@ -16,13 +16,14 @@
   <aside id="guest" hidden><p>You're a guest at this desk. Talk to Bob, and send him to any of his four practice apps. They're real apps on Fly, and we left holes in three of them.</p><a class="chip dark" href="/#yours">Get your own Bob</a></aside>
   <article id="note"><h1></h1><p id="words"></p><div class="row"><button type="button" id="read" hidden>Read it to me</button><button type="button" id="round" hidden>Do the rounds now</button><span id="when"></span></div></article>
   <section id="apps"><h2></h2><div id="list"></div></section>
-  <section id="add"><h2>Give him an app</h2>
+  <section id="add"><h2>Give him your app</h2>
     <form id="new"><ol>
       <li><label for="app">Where is it?</label><input id="app" type="url" inputmode="url" placeholder="https://your-app.fly.dev" required></li>
       <li><p class="q">Show him it's yours</p><p>Serve this, and nothing else, at <b>/.well-known/nosybob.txt</b>. Delete the file any time and he stops coming.</p><p class="code"><output id="code"></output><button type="button" id="copy">Copy</button></p></li>
-      <li><label for="repo">Where should he report?</label><p>A GitHub repo for his issues. Leave it empty and he'll only tell you here.</p><input id="repo" placeholder="you/your-app" pattern="[\w.\-]+/[\w.\-]+" autocomplete="off"><p class="fine">If that repo is public, everybody can read what he found. Use a private one.</p></li>
-    </ol><p id="post"></p><button class="big">Let him in</button><p id="said" aria-live="polite"></p></form>
-    <div id="notyours" hidden><p>He'll visit your app once while you watch, and show you what he finds. To have him go every night, get your own Bob. It takes about ten minutes.</p><div class="row"><a class="chip dark" href="/#send">Send him to your app</a><a class="chip" href="/#yours">Get your own Bob</a></div><p class="fine">Is this your Bob? Run <b>node up.js desk</b> and open the link it prints.</p></div>
+      <li id="repoline"><label for="repo">Where should he report?</label><p>A GitHub repo for his issues. Leave it empty and he'll only tell you here.</p><input id="repo" placeholder="you/your-app" pattern="[\w.\-]+/[\w.\-]+" autocomplete="off"><p class="fine">If that repo is public, everybody can read what he found. Use a private one.</p></li>
+    </ol><p id="post"></p><button class="big">Let him in</button><p id="said" aria-live="polite"></p>
+    <p id="guestline" class="fine" hidden>He goes once, now, and you watch him here. After that you can have him come back every night. Only for apps you own. Is this your Bob? Run <b>node up.js desk</b> and open the link it prints.</p></form>
+    <div id="yours" hidden></div>
   </section>
   <section id="memory"><h2>What he remembers</h2><p>Every visit, every fix and every button he had to work out. He looks things up twice, by the exact words and by what they mean, and Pinecone merges the two.</p>
     <form id="find"><label class="hush" for="q">Search his memory</label><input id="q" placeholder="new account" maxlength="200" autocomplete="off"><button>Look it up</button></form><ul id="hits"></ul></section>

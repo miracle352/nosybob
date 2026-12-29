@@ -50,5 +50,5 @@ footer{display:flex;justify-content:space-between;gap:1rem 2rem;flex-wrap:wrap;m
 @media(max-width:1180px){.more{grid-template-columns:1fr}.pic{max-width:32rem}}
 @media(max-width:860px){body{display:block}#bob{position:relative;height:auto;min-height:0}#film{flex:none;height:44svh;min-height:17rem}#talk{max-height:none;overflow:visible}#guest{flex-direction:column;align-items:start}#new li,.big,#said,#post{margin-left:0}#new li{padding-left:2.7rem}.line{grid-template-columns:1fr}.line .act,#ask{position:sticky;bottom:0}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}#talk .bob i{opacity:1}}
-.line .act{justify-self:end}#notyours p{margin-top:.8rem;max-width:38rem}
+.line .act{justify-self:end}#guestline{margin-top:1rem;max-width:38rem}#yours{margin-top:1.8rem}#yours h3{font:800 1.35rem/1.2 Hanken,system-ui,sans-serif;margin:0 0 .8rem}#yours ul.found{margin:.8rem 0}#yours>.chip,#yours>p{margin-top:1rem}
 @media(max-width:860px){.line .act{justify-self:start;order:4}.does{justify-content:flex-start;order:5}.line>span:empty{display:none}.eyes{order:3}}

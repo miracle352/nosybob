@@ -225,16 +225,16 @@ test('visitors share the daily limits, the owner never runs out, and nobody pays
     while (regulars.out.size) await wait(5);
   }));
 
-test('a visitor is never sent to a form only the owner has', () =>
-  desk({ answer: () => '{"say":"Press Send him to your app."}' }, async ({ guest, enter, llm }) => {
+test('a visitor can give him their app too: once now, then every night if they like', () =>
+  desk({ answer: () => '{"say":"Use Give him your app."}' }, async ({ guest, enter, llm }) => {
     const brief = () => llm.seen.at(-1)[0].content;
     await guest('desk/talk', { text: 'can you test my own app?' });
-    assert.match(brief(), /Send him to your app/);
-    assert.doesNotMatch(brief(), /Give him an app/);
-    assert.match(said(await guest('desk/talk', { text: 'what do you do?' })).say, /Send him to your app/);
+    assert.match(brief(), /Give him your app/);
+    assert.match(brief(), /once while they watch/);
+    assert.match(said(await guest('desk/talk', { text: 'what do you do?' })).say, /Give him your app/);
     const me = await enter();
     await me('desk/talk', { text: 'can you test my new app?' });
-    assert.match(brief(), /Give him an app/);
+    assert.match(brief(), /To add one, tell them to use "Give him your app"/);
   }));
 
 test('"that\'s on purpose" quiets one door, not the others', () => {
