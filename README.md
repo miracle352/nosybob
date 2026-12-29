@@ -70,7 +70,7 @@ No. He only goes where he's invited.
 
 - **You prove the app is yours, every time.** He looks for your code at `/.well-known/nosybob.txt` before every visit, not just the first. Take the file down and he stops coming. After two nights without it, he forgets the app.
 - **Only public https addresses.** Never an internal name, a private network or a cloud metadata address. The name is looked up before he goes.
-- **He does what any new user could, and nothing more.** He signs up, saves a note, then tries the pages and requests Alice's own visit produced. He never guesses addresses or counts through ids. He won't press anything that deletes, pays, buys, invites or logs out.
+- **He does what any new user could, and nothing more.** He signs up, saves a note, then tries the pages and requests Alice's own visit produced, and the download or export links she's shown. He never guesses addresses or counts through ids. He won't press anything that deletes, pays, buys, invites or logs out.
 - **The computers that open your app hold nothing.** They can reach your app and nothing else, and they have no connector access. If your app tried to trick his browser, there's nothing there to steal.
 - **A few visits a day.** Each visitor gets three live runs a day, and sixty between everybody.
 - **He keeps very little.** Never what a note said, and never anyone's ids. Pictures of apps that aren't his practice apps are deleted after a day. The inboxes and computers are deleted after every visit. Lessons learned on a stranger's app are never kept.
@@ -115,9 +115,22 @@ sequenceDiagram
 1. Alice gets a new Sprite. It installs Chromium, then its network is locked so it can only reach your app.
 2. Bob's Sprite is forked from Alice's checkpoint before she does anything. They start identical and share nothing after.
 3. Alice signs up, with a code from her own inbox if the app asks for one. She saves a private note with a random word in it and checks she can read it back. Bob does the same with his own.
-4. Bob tries her link, her id and every request her page made, signed in as himself. Then somebody with no account tries the same.
+4. Bob tries her link, her id, every request her page made and any download link she was shown, signed in as himself. Then somebody with no account tries the same. Her own sign-in is never replayed.
 5. Every check is `leaked`, `held` or `unfinished`. If he gets stuck it's unfinished, never a pass. He'll never say your app is safe, only that he couldn't get in this time.
 6. Both Sprites are deleted.
+
+## Apps he has never seen
+
+His practice apps are mine, so they can't prove much. So a separate AI agent that was never shown Bob's code wrote ten small apps of its own, a journal, a to-do list, an expense tracker, a habit tracker and so on, built in different ways. Five leak in a mistake real apps make, five are done properly. It wrote the answer key and checked every app against it with its own tester. Bob ran with the AI switched off, and the key was only opened after every visit was over.
+
+| | First run, blind | After fixing what it showed |
+|---|---|---|
+| Leaky apps caught | 3 of 5 | 5 of 5 |
+| Called a leak where there wasn't one | 0 | 0 |
+| Safe apps he rightly couldn't get into | 4 of 5 | 5 of 5 |
+| Got stuck (never counted as a pass) | 3 | 0 |
+
+The first run got stuck on sign-up buttons called "Make an account" and "Start tracking", and on an app that lists only titles. One leak was in a "Download all my notes" link, which he didn't try at first. The fixes are general, the four practice apps still behave, and every app, the key and the results are in [`blind/`](blind/RESULTS.md). `node blind/run.js` runs it again.
 
 ## His practice apps
 
@@ -171,7 +184,7 @@ npm test
 - If your app keeps its data on another host (a Supabase project, say), his locked network can't reach it yet.
 - A visit takes about 80 seconds, and 45 of those are setting up two browsers.
 - He knows the "someone else can read it" kind of bug. He doesn't look for others.
-- So far he has only been round apps I wrote. They're built in different ways on purpose, but they're still mine.
+- Besides his practice apps, he has been round ten apps written blind by another agent (above). Apps written by other people are next.
 - Pictures of apps that aren't his practice apps are deleted after a day.
 
 ## Credits

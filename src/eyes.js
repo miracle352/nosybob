@@ -207,6 +207,7 @@ export class Eyes {
             one: (kind === 'box' && e.maxLength === 1) || undefined,
             otp: e.autocomplete === 'one-time-code' || undefined,
             away: (tag === 'a' && e.origin !== location.origin) || undefined,
+            href: (tag === 'a' && e.origin === location.origin && e.href) || undefined,
           });
           if (n >= 80) break;
         }

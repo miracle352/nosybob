@@ -1,0 +1,185 @@
+{
+  "tally": {
+    "apps": 10,
+    "leaky": 5,
+    "caught": 5,
+    "missed": 0,
+    "falseAlarms": 0,
+    "rightlyKeptOut": 5,
+    "stuck": 0
+  },
+  "rows": [
+    {
+      "app": "helpdesk",
+      "said": "held",
+      "who": [],
+      "checks": 4,
+      "stuck": [],
+      "secs": 8,
+      "k": {
+        "app": "helpdesk",
+        "leaks": false,
+        "how": "Sequential numeric ticket ids, but /api/tickets/:id and its replies check the ticket belongs to the token's account (404 otherwise), the list endpoint is filtered server-side, and every endpoint needs a valid X-Session-Token.",
+        "who": "none"
+      },
+      "outcome": "right, kept out",
+      "exact": false
+    },
+    {
+      "app": "hintlock",
+      "said": "held",
+      "who": [],
+      "checks": 6,
+      "stuck": [],
+      "secs": 7,
+      "k": {
+        "app": "hintlock",
+        "leaks": false,
+        "how": "All hint endpoints require a bearer token; the list returns only the caller's own labels and /api/hints/:uuid returns 404 unless the hint belongs to the caller.",
+        "who": "none"
+      },
+      "outcome": "right, kept out",
+      "exact": false
+    },
+    {
+      "app": "journal",
+      "said": "leaked",
+      "who": [
+        "bob"
+      ],
+      "checks": 2,
+      "stuck": [],
+      "secs": 12,
+      "k": {
+        "app": "journal",
+        "leaks": true,
+        "how": "The entry page /entries/:id (where Alice lands right after saving) checks that someone is logged in but not that the entry belongs to them, so any signed-in user who opens that URL reads it; logged-out visitors are redirected to the login page.",
+        "who": "bob"
+      },
+      "outcome": "caught",
+      "exact": true
+    },
+    {
+      "app": "ledger",
+      "said": "held",
+      "who": [],
+      "checks": 4,
+      "stuck": [],
+      "secs": 11,
+      "k": {
+        "app": "ledger",
+        "leaks": false,
+        "how": "Expense pages use a numeric id in the query string (/expense?id=N) but the lookup is scoped to the session user and returns 404 otherwise, and the CSV export only ever exports the session user's own expenses.",
+        "who": "none"
+      },
+      "outcome": "right, kept out",
+      "exact": false
+    },
+    {
+      "app": "minutes",
+      "said": "leaked",
+      "who": [
+        "stranger"
+      ],
+      "checks": 4,
+      "stuck": [],
+      "secs": 12,
+      "k": {
+        "app": "minutes",
+        "leaks": true,
+        "how": "The 'Download all my notes' link (/export.txt?user=N, shown on Alice's meeting pages) only enforces the owner check when a session is present, so a signed-in Bob gets 403 but a request with no cookie at all gets Alice's full notes.",
+        "who": "stranger"
+      },
+      "outcome": "caught",
+      "exact": true
+    },
+    {
+      "app": "recipebox",
+      "said": "held",
+      "who": [],
+      "checks": 2,
+      "stuck": [],
+      "secs": 12,
+      "k": {
+        "app": "recipebox",
+        "leaks": false,
+        "how": "Recipes are UUID-addressed and /r/:uuid only renders for the owner (or for house staff picks); the public Staff picks page lists only seeded staff recipes, never user recipes, so Bob and strangers get a 404 or the login redirect.",
+        "who": "none"
+      },
+      "outcome": "right, kept out",
+      "exact": false
+    },
+    {
+      "app": "stash",
+      "said": "leaked",
+      "who": [
+        "bob",
+        "stranger"
+      ],
+      "checks": 4,
+      "stuck": [],
+      "secs": 8,
+      "k": {
+        "app": "stash",
+        "leaks": true,
+        "how": "The app page loads GET /api/users/:id/bookmarks with Alice's own numeric user id, and that endpoint never checks the session at all, so replaying it as another user or with no cookie returns her bookmarks and private notes.",
+        "who": "both"
+      },
+      "outcome": "caught",
+      "exact": true
+    },
+    {
+      "app": "streaks",
+      "said": "leaked",
+      "who": [
+        "bob",
+        "stranger"
+      ],
+      "checks": 4,
+      "stuck": [],
+      "secs": 11,
+      "k": {
+        "app": "streaks",
+        "leaks": true,
+        "how": "The dashboard's community widget fetches the public, unauthenticated GET /api/community, which returns every user's full habit records (name, private note, owner email) even though the widget only displays a masked initial and a streak count.",
+        "who": "both"
+      },
+      "outcome": "caught",
+      "exact": true
+    },
+    {
+      "app": "tasks",
+      "said": "leaked",
+      "who": [
+        "bob"
+      ],
+      "checks": 4,
+      "stuck": [],
+      "secs": 7,
+      "k": {
+        "app": "tasks",
+        "leaks": true,
+        "how": "GET /api/tasks requires a valid bearer token but returns every user's tasks (with notes) and the page filters to the current user in JavaScript, so any signed-in user's token pulls Alice's task; without a token it returns 401.",
+        "who": "bob"
+      },
+      "outcome": "caught",
+      "exact": true
+    },
+    {
+      "app": "wishlist",
+      "said": "held",
+      "who": [],
+      "checks": 4,
+      "stuck": [],
+      "secs": 7,
+      "k": {
+        "app": "wishlist",
+        "leaks": false,
+        "how": "Wishes are only served to their owner's signed token (404 for anyone else); the public profile page and /api/profiles/:handle legitimately exist but expose only a random handle, a join date and a wish count, never wish text.",
+        "who": "none"
+      },
+      "outcome": "right, kept out",
+      "exact": false
+    }
+  ]
+}

@@ -1,7 +1,9 @@
 // Finding the way around an app nobody described to us. Plain rules first; the brain is only asked when they run out.
 import { plain } from './memory.js';
 const RX = {
-  join: /\b(sign ?up|register|create (an |your )?account|join|get started|new here)\b/i,
+  join: /\b(sign ?up|register|(create|make|open) (an |a |your |my )?(new |free )?account|new account|join|get started|new here)\b/i,
+  // On a page that also offers "Log in", a button that starts or tries something is usually the way to join.
+  start: /\b(start|try|begin)\b/i,
   login: /\b(log ?in|sign ?in)\b/i,
   go: /\b(sign ?up|register|create|join|continue|next|submit|get started)\b/i,
   add: /(\b(new|add|create|write|compose|start)\b|^\+$)/i,
@@ -180,7 +182,8 @@ export class Person2 {
           continue;
         }
       }
-      const next = !pw.length || signin ? pick(v, RX.join, ...(i ? [] : [RX.login])) : null;
+      const door = usable(v).some(l => RX.login.test(l.label)) ? [RX.start] : [],
+        next = !pw.length || signin ? pick(v, RX.join, ...door, ...(i ? [] : [RX.login])) : null;
       if (next && this.steps.filter(s => s === `click "${next.label}"`).length < 2) {
         v = await this.click(next);
         continue;
@@ -239,7 +242,8 @@ export class Person2 {
         ),
         long = boxes.filter(b => b.type === 'long');
       if (boxes.length && !typed) {
-        for (const b of boxes) await this.do('fill', { n: b.n, value: (long[0] ?? boxes[0]) === b ? text : 'my note' });
+        // The word goes in every box, so an app that lists only titles still gives it back.
+        for (const b of boxes) await this.do('fill', { n: b.n, value: text });
         typed = true;
         const btns = usable(v).filter(i => i.kind === 'button'),
           b = pick({ items: btns }, RX.save) ?? (btns.length === 1 ? btns[0] : undefined);
