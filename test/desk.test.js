@@ -19,7 +19,7 @@ const leak = { type: 'result', check: 'Bob asks for GET /notes/1', verdict: 'lea
 const LONG = 'abcdefabcdef1234';
 
 /** A whole desk with pretend everything. `plan` says what each visit finds, by address. */
-async function desk({ plan = {}, answer = () => '{"say":"Hello."}', limits, slow = 5, dg } = {}, fn) {
+async function desk({ plan = {}, answer = () => '{"say":"Hello."}', limits, slow = 5, dg, links } = {}, fn) {
   const dir = io.mkdtempSync('/tmp/desk-'),
     pine = await pretendPinecone(),
     llm = await pretendModel(answer),
@@ -37,7 +37,7 @@ async function desk({ plan = {}, answer = () => '{"say":"Hello."}', limits, slow
   regulars.add({ origin: 'https://vault.example', code: 'c', mine: true, name: 'Vault' });
   const owner = new Owner({ file: dir + '/o.json', memory, io, name: 'Miracle' }),
     notes = new Notes({ file: dir + '/n.json', regulars }),
-    bob = new Bob({ regulars, runs, memory, model, notes, owner });
+    bob = new Bob({ regulars, runs, memory, model, notes, owner, links });
   const d = makeDesk({
     keys: makeKeys(dir),
     regulars,
@@ -236,6 +236,32 @@ test('a visitor can give him their app too: once now, then every night if they l
     await me('desk/talk', { text: 'can you test my new app?' });
     assert.match(brief(), /To add one, tell them to use "Give him your app"/);
   }));
+
+test('he knows what he is made of, and never claims a service that is not connected', async () => {
+  const asks = async links => {
+    let brief;
+    await desk({ links }, async ({ guest, llm }) => {
+      await guest('desk/talk', { text: "what's Pinecone for, and where does the proof go?" });
+      brief = llm.seen.at(-1)[0].content;
+    });
+    return brief;
+  };
+  const all = await asks({ pinecone: 'x', box: 'x', github: 'x', deepgram: 'x', agentmail: 'x', custom_api: 'x' });
+  for (const want of [
+    /Pinecone is your memory/,
+    /Box is where the proof goes/,
+    /GitHub is who you tell/,
+    /Deepgram is your voice/,
+    /AgentMail/,
+    /Plain code does that/,
+    /forks it into a second/,
+    /Alice is the first person/,
+  ])
+    assert.match(all, want);
+  const few = await asks({ pinecone: 'x' });
+  assert.match(few, /Pinecone is your memory/);
+  for (const no of [/Box is where/, /GitHub is who/, /Deepgram/, /AgentMail/]) assert.doesNotMatch(few, no);
+});
 
 test('"that\'s on purpose" quiets one door, not the others', () => {
   let next = leak;

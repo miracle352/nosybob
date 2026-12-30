@@ -158,7 +158,7 @@ if (GROUND_URL)
 
 const owner = new Owner({ file: `${DATA}/owner.json`, memory, io, name: OWNER });
 const notes = new Notes({ file: `${DATA}/note.json`, regulars, write: model && noteWriter(model, owner) });
-const bob = new Bob({ regulars, runs, memory, model, notes, owner });
+const bob = new Bob({ regulars, runs, memory, model, notes, owner, links });
 const desk = makeDesk({
   keys: makeKeys(DATA),
   regulars,
