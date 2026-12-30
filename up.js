@@ -8,9 +8,10 @@
 //
 // Needs Node 22 and the fly command, signed in. It makes one small token that can only touch Sprites named nb-..., and never prints it.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { platform, tmpdir } from 'node:os';
-import { basename, dirname, join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url)),
@@ -52,9 +53,26 @@ const go = (cmd, a) => {
     );
   return r.stdout.trim();
 };
-const fly = (...a) => go(FLY, ['sprites', ...a]),
-  inside = sh => fly('exec', '-o', ORG, '-s', S, '--no-stdin', '--', 'sh', '-c', sh),
-  push = (f, to) => fly('file', 'push', '-o', ORG, '-s', S, f, to);
+// A slow connection often fails before Fly has heard anything. Those are always safe to try again.
+// Once it may have heard us, only things that can safely happen twice are tried again.
+const UNHEARD = /TLS handshake timeout|connection refused|no such host|network is unreachable|dial tcp/i,
+  MAYBE = /timeout|deadline exceeded|connection reset|broken pipe|\bEOF\b/i;
+const patient = (f, again) => {
+  for (let i = 1; ; i++) {
+    try {
+      return f();
+    } catch (e) {
+      if (i >= 8 || !(UNHEARD.test(e.message) || (again && MAYBE.test(e.message)))) throw e;
+      process.stdout.write(i === 1 ? '(slow connection, trying again) ' : '. ');
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, Number(process.env.RETRY_MS ?? 2000) * Math.min(i, 5));
+    }
+  }
+};
+const fly = (...a) => patient(() => go(FLY, ['sprites', ...a])),
+  sh = line => ['sprites', 'exec', '-o', ORG, '-s', S, '--no-stdin', '--', 'sh', '-c', line],
+  inside = line => patient(() => go(FLY, sh(line))),
+  twice = line => patient(() => go(FLY, sh(line)), true),
+  push = (f, to) => patient(() => go(FLY, ['sprites', 'file', 'push', '-o', ORG, '-s', S, f, to]), true);
 const step = async (t, f) => {
   process.stdout.write(t + ' ... ');
   try {
@@ -215,27 +233,51 @@ if (!me.site)
     }
   });
 const site = await step('Reading his address', address);
-await step('Packing the code', () =>
-  go('tar', [
-    'czf',
-    join(tmp, 'code.tgz'),
-    '--exclude',
-    'node_modules',
-    '--exclude',
-    '.git',
-    '--exclude',
-    'bob.json',
-    '-C',
-    dirname(here),
-    basename(here),
-  ]),
-);
-await step('Sending it up', () => {
-  inside(`mkdir -p ${H}/data ${H}/nosybob`);
-  push(join(tmp, 'code.tgz'), `${H}/data/code.tgz`);
-  inside(
-    `cd ${H}/nosybob && rm -rf site src demo && tar xzf ${H}/data/code.tgz --strip-components=1 -C ${H}/nosybob && rm -f ${H}/data/code.tgz`,
+// Only what he doesn't have yet goes up. The pictures and the film hardly ever change, and they're nearly all of the size.
+const SKIP = new Set(['node_modules', '.git', 'bob.json', 'docs', 'blind', 'test']),
+  walk = (d = '') =>
+    readdirSync(join(here, d)).flatMap(n => {
+      const f = d ? `${d}/${n}` : n;
+      if (SKIP.has(f) || n === '.DS_Store' || n.startsWith('._')) return [];
+      return statSync(join(here, f)).isDirectory() ? walk(f) : [f];
+    });
+let fresh = [],
+  stale = [];
+await step('Packing the code', () => {
+  const his = new Map(
+      twice(
+        `mkdir -p ${H}/data ${H}/nosybob && cd ${H}/nosybob && find . -type f -not -path './node_modules/*' -exec sha256sum {} +`,
+      )
+        .split('\n')
+        .map(l => /^([0-9a-f]{64})\s+\*?\.\/(.+)$/.exec(l.trim()))
+        .filter(Boolean)
+        .map(m => [m[2], m[1]]),
+    ),
+    mine = walk();
+  fresh = mine.filter(
+    f =>
+      his.get(f) !==
+      createHash('sha256')
+        .update(readFileSync(join(here, f)))
+        .digest('hex'),
   );
+  stale = [...his.keys()].filter(f => /^(site|src|demo)\/[\w./ -]+$/.test(f) && !mine.includes(f));
+  if (!fresh.length) return;
+  writeFileSync(join(tmp, 'list'), fresh.join('\n') + '\n');
+  go('tar', ['czf', join(tmp, 'code.tgz'), '-C', here, '-T', join(tmp, 'list')]);
+});
+const size = fresh.length ? Math.ceil(statSync(join(tmp, 'code.tgz')).size / 1024) : 0;
+await step(fresh.length ? `Sending up ${fresh.length} changed files, ${size} KB` : 'Nothing new to send', () => {
+  const tgz = `${H}/data/code.tgz`;
+  if (fresh.length) {
+    // Read all of it before unpacking, so half an upload can never replace working code. If it's torn, send it again.
+    patient(() => {
+      push(join(tmp, 'code.tgz'), tgz);
+      go(FLY, sh(`tar tzf ${tgz} > /dev/null && tar xzf ${tgz} -C ${H}/nosybob`));
+    }, true);
+  }
+  if (stale.length) twice(`cd ${H}/nosybob && rm -f ${stale.map(f => `'${f}'`).join(' ')}`);
+  twice(`rm -f ${tgz}`);
 });
 const quick = command === 'quick';
 if (!quick)
