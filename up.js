@@ -43,7 +43,9 @@ const service = n => process.env[`AT_${n.toUpperCase()}`] ?? `https://${n}--${S}
   PRACTICE = { diary: 8081, pinboard: 8082, vault: 8083, helpdesk: 8084 };
 
 const go = (cmd, a) => {
-  const r = spawnSync(cmd, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  // A Mac's tar slips hidden ._ files into the archive unless it's told not to.
+  const env = { ...process.env, COPYFILE_DISABLE: '1' },
+    r = spawnSync(cmd, a, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], env });
   if (r.error || r.status)
     throw new Error(
       (r.error?.message ?? r.stderr ?? '').trim().split('\n').slice(-4).join('\n') || `${cmd} stopped with ${r.status}`,
